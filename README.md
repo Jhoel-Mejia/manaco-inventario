@@ -21,7 +21,7 @@ empresarial verificada.
 
 ## Documentación
 
-- [Manual técnico](docs/manual-tecnico.md): instalación, configuración,
+- [Manual técnico](docs/manual-tecnico.md) ([Word editable](docs/manual-tecnico.docx)): instalación, configuración,
   arquitectura, rutas de archivos, pruebas y mantenimiento.
 - [Manual de usuario](docs/manual-usuario.pdf): guía visual por rol con
   capturas, flechas y marcos rojos.

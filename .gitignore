@@ -34,6 +34,7 @@
 # Una edición pública de cada manual y el SQL de referencia.
 /docs/*
 !/docs/manual-tecnico.md
+!/docs/manual-tecnico.docx
 !/docs/manual-usuario.pdf
 !/docs/defensa/
 /docs/defensa/*
