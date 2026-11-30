@@ -1,0 +1,34 @@
+{% extends 'base.html' %}{% block title %}BOM{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">INGENIERÍA DE PRODUCTO</p>
+    <h1>BOM versionadas</h1>
+    <p class="muted">Recetas versionadas por producto fabricable. Una BOM activa no se edita; se crea otra versión.</p>
+  </div>
+  <a class="button primary" href="{% url 'bom_new' %}?warehouse={{ warehouse.id }}">＋ Nueva BOM</a>
+</div>
+<section class="surface">
+  <div class="section-head"><div><h2>BOM registradas</h2><p class="muted small">{% if boms|length == 1 %}1 versión{% else %}{{ boms|length }} versiones{% endif %} · Solo una activa por producto.</p></div></div>
+  {% if boms %}
+    <div class="production-list">
+      {% for bom in boms %}
+        <article class="production-item">
+          <div class="production-head">
+            <div><a class="product-name" href="{% url 'bom_detail' bom.pk %}?warehouse={{ warehouse.id }}">{{ bom.product.name }}</a><small>{{ bom.product.sku }} · versión {{ bom.version }}</small></div>
+            {% if bom.active %}<span class="status">Activa</span>{% else %}<span class="status neutral">Inactiva</span>{% endif %}
+          </div>
+          <div class="production-meta">
+            <span>Componentes <strong>{{ bom.lines.all|length }}</strong></span>
+            <span>Creada <strong>{{ bom.created_at|date:'d/m/Y H:i' }}</strong></span>
+            <span>Por <strong>{{ bom.created_by.username }}</strong></span>
+          </div>
+          <a class="text-link" href="{% url 'bom_detail' bom.pk %}?warehouse={{ warehouse.id }}">Ver BOM ↗</a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty"><h3>No hay BOM registradas</h3><p>Crea la primera para poder generar una OT.</p><a class="button secondary" href="{% url 'bom_new' %}?warehouse={{ warehouse.id }}">Crear BOM</a></div>
+  {% endif %}
+</section>
+{% endblock %}

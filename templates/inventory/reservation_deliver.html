@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% block title %}Entregar reserva · {{ order.number }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a la OT {{ order.number }}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ENTREGA · {{ warehouse.city|upper }}</p>
+    <h1>Entregar material</h1>
+    <p class="muted">{{ reservation.material.product.name }} · lote {{ reservation.lot.code }} · {{ reservation.location.code }}</p>
+  </div>
+</div>
+<div class="metrics" aria-label="Resumen de la reserva">
+  <div><span>Reservado</span><strong>{{ reservation.quantity|floatformat:'-4' }}</strong><small>{{ reservation.material.product.unit }}</small></div>
+  <div><span>Entregado</span><strong>{{ reservation.delivered_quantity|floatformat:'-4' }}</strong><small>{{ reservation.material.product.unit }}</small></div>
+  <div><span>Disponible</span><strong>{{ reservation.remaining|floatformat:'-4' }}</strong><small>{{ reservation.material.product.unit }}</small></div>
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if preview %}
+    <div class="confirmation">
+      <p class="eyebrow">REVISA ANTES DE CONFIRMAR</p>
+      <h2>Entregar {{ form.cleaned_data.quantity }} {{ reservation.material.product.unit }}</h2>
+      <p>{{ reservation.material.product.name }} · lote {{ reservation.lot.code }} · {{ reservation.location.code }}</p>
+      <p>Documento {{ form.cleaned_data.document }} · Reserva restante actual: {{ reservation.remaining|floatformat:'-4' }}</p>
+      <p class="muted">Se descuenta el stock, se consume la reserva y se registra el Kardex en una sola transacción.</p>
+    </div>
+  {% endif %}
+  {{ form.as_p }}
+  <div class="form-actions">
+    {% if preview %}
+      <button class="button primary" name="confirm" value="yes">Confirmar entrega</button>
+      <button class="button secondary" name="edit" value="yes" formnovalidate>Actualizar revisión</button>
+    {% else %}
+      <button class="button primary">Revisar entrega <span aria-hidden="true">→</span></button>
+    {% endif %}
+    <a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+  <p class="help">La entrega no puede superar lo reservado. La OT queda en ejecución; el supervisor declara consumo y producción y bodega confirma el ingreso y cierre.</p>
+</form>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block title %}Nueva BOM{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'bom_list' %}?warehouse={{ warehouse.id }}">← Volver a BOM</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">INGENIERÍA DE PRODUCTO</p>
+    <h1>Nueva BOM</h1>
+    <p class="muted">La versión se asigna automáticamente. Agrega componentes y actívala para usarla en una OT.</p>
+  </div>
+</div>
+{% if not has_manufacturable %}<div class="notice" role="status"><p>No hay productos activos marcados como fabricables. Registre un producto en el catálogo y marque «Se fabrica internamente».</p><a class="button secondary" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}">Ir al catálogo</a></div>{% endif %}
+{% if has_manufacturable or form.is_bound %}
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions">
+    <button class="button primary" {% if not has_manufacturable %}disabled{% endif %}>Crear BOM</button>
+    <a class="text-link" href="{% url 'bom_list' %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

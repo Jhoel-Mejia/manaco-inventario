@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block title %}{{ action_title }} · {{ order.number }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'delivery_dispositions' delivery.pk %}?warehouse={{ warehouse.id }}">← Volver a la entrega #{{ delivery.id }}</a>
+<div class="page-heading"><div><p class="eyebrow">{{ order.number }} · ENTREGA #{{ delivery.id }}</p><h1>{{ action_title }}</h1><p class="muted">{{ delivery.lot.product.name }} · lote {{ delivery.lot.code }} · {{ warehouse.name }}</p></div></div>
+<p class="help">Aún justificable: {{ delivery.justifiable|floatformat:'-4' }} {{ delivery.lot.product.unit }}. {% if is_return %}Confirme solo material inspeccionado, apto y vigente. Se reingresa al valor histórico del despacho, aunque el costo promedio actual haya cambiado.{% else %}La declaración queda pendiente de aprobación de jefatura y aparta su cantidad. No genera otra salida de almacén.{% endif %}</p>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if preview %}<div class="confirmation"><p class="eyebrow">REVISA ANTES DE CONFIRMAR</p><h2>{{ action_title }} · {{ form.cleaned_data.quantity }} {{ delivery.lot.product.unit }}</h2><p>{{ form.cleaned_data.document }} · {{ form.cleaned_data.note }}</p>{% if is_return %}<p>Reingreso a {{ form.cleaned_data.location.code }}; mismo lote y almacén.</p>{% else %}<p>Jefatura revisará la justificación. El stock de bodega no cambia.</p>{% endif %}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions">{% if preview %}<button class="button primary" name="confirm" value="yes">Confirmar {% if is_return %}devolución{% else %}declaración{% endif %}</button><button class="button secondary" formnovalidate>Actualizar revisión</button>{% else %}<button class="button primary">Revisar {% if is_return %}devolución{% else %}merma{% endif %}</button>{% endif %}<a class="text-link" href="{% url 'delivery_dispositions' delivery.pk %}?warehouse={{ warehouse.id }}">Cancelar</a></div>
+</form>
+{% endblock %}

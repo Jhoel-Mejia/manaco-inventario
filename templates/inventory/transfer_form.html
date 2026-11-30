@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block title %}Nueva transferencia{% endblock %}{% block section %}Transferencias{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'transfer_list' %}?warehouse={{ warehouse.id }}">← Volver a transferencias</a>
+<div class="page-heading"><div><p class="eyebrow">ORIGEN · {{ warehouse.city|upper }}</p><h1>Nueva transferencia</h1><p class="muted">Jefatura crea y autoriza una GTI por lote y ubicación. No mueve ni reserva existencias todavía.</p></div></div>
+{% if not form.location.field.queryset %}<div class="notice" role="status">No hay ubicaciones activas en origen. <a class="text-link" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}">Crear una ubicación en Catálogo</a> antes de solicitar la transferencia.</div>{% endif %}
+<form method="post" class="surface form-surface" data-dirty-guard data-operation-form>{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+{% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+{% if preview %}<div class="confirmation"><p class="eyebrow">REVISAR AUTORIZACIÓN</p><h2>{{ warehouse.city }} → {{ form.cleaned_data.destination.city }}</h2><p>{{ form.cleaned_data.quantity }} {{ form.cleaned_data.lot.product.unit }} · {{ form.cleaned_data.lot.product.name }} · lote {{ form.cleaned_data.lot.code }}</p><p>Origen: {{ form.cleaned_data.location }} · Solicitud: {{ form.cleaned_data.request_document }}</p></div>{% endif %}
+{% include 'inventory/_form_fields.html' %}
+<div class="form-actions">{% if preview %}<button class="button primary" name="confirm" value="yes">Crear y autorizar GTI</button><button class="button secondary" name="edit" value="yes" formnovalidate>Actualizar revisión</button>{% else %}<button class="button primary">Revisar transferencia</button>{% endif %}<a class="text-link" href="{% url 'transfer_list' %}?warehouse={{ warehouse.id }}">Cancelar</a></div></form>
+{% endblock %}

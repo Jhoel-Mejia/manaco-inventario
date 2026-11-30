@@ -1,0 +1,34 @@
+{% extends 'base.html' %}{% block title %}BOM {{ bom.product.sku }} v{{ bom.version }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'bom_list' %}?warehouse={{ warehouse.id }}">← Volver a BOM</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">BOM · VERSIÓN {{ bom.version }}</p>
+    <h1>{{ bom.product.name }}</h1>
+    <p class="muted">{{ bom.product.sku }} · {{ bom.product.unit }} · Creada por {{ bom.created_by.username }} el {{ bom.created_at|date:'d/m/Y H:i' }}</p>
+  </div>
+  <div class="section-links">
+    {% if bom.active %}<span class="status">Activa</span>{% else %}<span class="status neutral">Inactiva</span>{% endif %}
+  </div>
+</div>
+<div class="form-actions purchase-actions">
+  {% if can_add_line %}<a class="button primary" href="{% url 'bom_line_new' bom.pk %}?warehouse={{ warehouse.id }}">＋ Agregar componente</a>{% endif %}
+  {% if can_activate %}
+    <form method="post" action="{% url 'bom_activate' bom.pk %}">{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><button class="button primary">Activar BOM</button></form>
+  {% endif %}
+  <a class="text-link" href="{% url 'production_list' %}?warehouse={{ warehouse.id }}">Órdenes de trabajo ↗</a>
+</div>
+<section class="surface">
+  <div class="section-head"><div><h2>Componentes</h2><p class="muted small">Cantidad por una unidad del producto a fabricar ({{ bom.product.unit }}). Una BOM activa es inmutable.</p></div></div>
+  {% if bom.lines.all %}
+    <div class="table-scroll" tabindex="0" aria-label="Componentes de la BOM">
+      <table>
+        <thead><tr><th>Componente</th><th>Unidad</th><th class="numeric">Cantidad por unidad</th></tr></thead>
+        <tbody>{% for line in bom.lines.all %}<tr><td>{{ line.component.name }}<small>{{ line.component.sku }}</small></td><td><span class="unit">{{ line.component.unit }}</span></td><td class="numeric">{{ line.quantity|floatformat:'-4' }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty"><h3>Esta BOM no tiene componentes</h3><p>Agrega al menos uno antes de activarla.</p>{% if can_add_line %}<a class="button secondary" href="{% url 'bom_line_new' bom.pk %}?warehouse={{ warehouse.id }}">Agregar componente</a>{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% block title %}Devoluciones y mermas · Entrega {{ delivery.id }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a {{ order.number }}</a>
+<div class="page-heading"><div><p class="eyebrow">ENTREGA #{{ delivery.id }} · {{ warehouse.city|upper }}</p><h1>Devoluciones y mermas</h1><p class="muted">{{ delivery.lot.product.name }} · {{ delivery.lot.product.sku }} · lote {{ delivery.lot.code }} · {{ order.number }}</p></div></div>
+<div class="metrics" aria-label="Liquidación de la entrega">
+  <div><span>Entregado</span><strong>{{ delivery.quantity|floatformat:'-4' }}</strong><small>{{ delivery.lot.product.unit }}</small></div>
+  <div><span>Devuelto útil</span><strong>{{ delivery.returned|floatformat:'-4' }}</strong><small>{{ delivery.lot.product.unit }}</small></div>
+  <div><span>Merma aprobada</span><strong>{{ delivery.scrapped|floatformat:'-4' }}</strong><small>{{ delivery.lot.product.unit }}</small></div>
+  <div><span>Merma pendiente</span><strong>{{ delivery.scrap_pending|floatformat:'-4' }}</strong><small>{{ delivery.lot.product.unit }}</small></div>
+  <div><span>{% if order.status == 'PENDIENTE_CIERRE' or order.status == 'CERRADA' %}Consumo declarado{% else %}Aún justificable{% endif %}</span><strong>{{ delivery.justifiable|floatformat:'-4' }}</strong><small>{{ delivery.lot.product.unit }}</small></div>
+</div>
+{% if order.status == 'PENDIENTE_CIERRE' or order.status == 'CERRADA' %}<p class="help">El supervisor confirmó el remanente como consumido en la declaración de producción. Las cantidades entregadas se conservan históricas; consulte el cierre desde la OT.</p>{% else %}<p class="help">Aún justificable = entregado − devolución útil − merma aprobada − merma pendiente. No equivale a stock ni a consumo confirmado. Rechazar un acta libera su cantidad.</p>{% endif %}
+<div class="form-actions">
+  {% if delivery.justifiable > 0 %}{% if can_return %}<a class="button primary" href="{% url 'disposition_return' delivery.pk %}?warehouse={{ warehouse.id }}">Registrar devolución útil</a>{% endif %}
+  {% if can_declare_scrap %}<a class="button primary" href="{% url 'disposition_scrap' delivery.pk %}?warehouse={{ warehouse.id }}">Declarar merma</a>{% endif %}{% endif %}
+  <a class="text-link" href="{% url 'receipt' delivery.pk %}">Ver despacho original ↗</a>
+</div>
+<section class="surface"><div class="section-head"><div><h2>Historial de la entrega</h2><p class="muted small">Importes históricos en BOB; los registros rechazados no comprometen cantidad ni valor.</p></div></div>
+{% for event in events %}
+  <article class="material-item"><div class="production-head"><div><strong><a class="text-link" href="{% url 'disposition_detail' event.pk %}?warehouse={{ warehouse.id }}">{{ event.get_kind_display }} #{{ event.id }}</a></strong><small>{{ event.document }} · {{ event.created_by.username }} · {{ event.created_at|date:'d/m/Y H:i' }}</small></div><span class="status {% if event.status == 'PENDIENTE' %}warn{% else %}neutral{% endif %}">{{ event.get_status_display }}</span></div>
+  <p>{{ event.quantity|floatformat:'-4' }} {{ delivery.lot.product.unit }} · {{ event.total_cost|floatformat:6 }} BOB</p></article>
+{% empty %}<div class="empty"><h3>Sin devoluciones ni mermas</h3><p>Esta entrega conserva toda su cantidad por justificar.</p></div>{% endfor %}
+{% if events.has_previous %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;page={{ events.previous_page_number }}">Anterior</a>{% endif %}
+{% if events.has_next %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;page={{ events.next_page_number }}">Siguiente</a>{% endif %}
+</section>
+{% endblock %}

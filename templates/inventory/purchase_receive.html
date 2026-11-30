@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% block title %}Recibir OC {{ order.number }}{% endblock %}{% block section %}Compras{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a la OC {{ order.number }}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">RECEPCIÓN · {{ warehouse.city|upper }}</p>
+    <h1>Recibir mercancía</h1>
+    <p class="muted">{{ order.number }} · {{ order.supplier.name }} · {{ line.product.name }}</p>
+  </div>
+</div>
+<div class="metrics" aria-label="Resumen de la línea">
+  <div><span>Pedido</span><strong>{{ line.quantity|floatformat:'-4' }}</strong><small>{{ line.product.unit }}</small></div>
+  <div><span>Recibido</span><strong>{{ line.received_quantity|floatformat:'-4' }}</strong><small>{{ line.product.unit }}</small></div>
+  <div><span>Pendiente</span><strong>{{ line.pending|floatformat:'-4' }}</strong><small>{{ line.product.unit }}</small></div>
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard data-operation-form>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if preview %}
+    <div class="confirmation">
+      <p class="eyebrow">REVISA ANTES DE CONFIRMAR</p>
+      <h2>Recibir {{ form.cleaned_data.quantity }} {{ line.product.unit }}</h2>
+      <p>{{ line.product.name }} · lote {{ form.cleaned_data.lot_code }} · {{ form.cleaned_data.location.code }}</p>
+      <p>Documento {{ form.cleaned_data.document }} · Pendiente actual: {{ line.pending|floatformat:'-4' }} {{ line.product.unit }}</p>
+      <p class="muted">Se registrará una entrada, el Kardex y el nuevo pendiente de la OC en una sola transacción.</p>
+    </div>
+  {% endif %}
+  {{ form.as_p }}
+  <div class="form-actions">
+    {% if preview %}
+      <button class="button primary" name="confirm" value="yes">Confirmar recepción</button>
+      <button class="button secondary" name="edit" value="yes" formnovalidate>Actualizar revisión</button>
+    {% else %}
+      <button class="button primary">Revisar recepción <span aria-hidden="true">→</span></button>
+    {% endif %}
+    <a class="text-link" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+  <p class="help">Costo unitario de la OC: {{ line.unit_cost|floatformat:'-6' }} BOB. El lote se crea si no existe; si ya existe, la fecha y la condición deben coincidir. La sobrerrecepción se rechaza.</p>
+</form>
+{% endblock %}

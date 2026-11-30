@@ -1,0 +1,112 @@
+{% extends 'base.html' %}{% block title %}Catálogo y ubicaciones{% endblock %}{% block section %}Configuración{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">DATOS MAESTROS</p>
+    <h1>Catálogo y ubicaciones</h1>
+    <p class="muted">Productos y lotes se comparten entre almacenes. Las ubicaciones pertenecen a un almacén concreto.</p>
+  </div>
+</div>
+{% include 'inventory/_warehouse_switch.html' %}
+
+<section class="catalog-shared" aria-labelledby="shared-title">
+  <div class="section-head plain-head">
+    <div>
+      <p class="eyebrow">CATÁLOGO COMPARTIDO</p>
+      <h2 id="shared-title">Productos y lotes</h2>
+      <p class="muted small">Se comparten entre Cochabamba y Santa Cruz. {{ product_count }} producto{{ product_count|pluralize }} y {{ lot_count }} lote{{ lot_count|pluralize }} registrados.</p>
+    </div>
+  </div>
+  <div class="catalog-forms">
+    <form method="post" class="surface form-surface" data-dirty-guard>
+      {% csrf_token %}
+      <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+      <input type="hidden" name="form_type" value="product">
+      <h2>Nuevo producto</h2>
+      <p class="muted small">El SKU queda disponible para cualquier almacén.</p>
+      {{ forms.product.as_p }}
+      <button class="button primary">Crear producto</button>
+    </form>
+    <form method="post" class="surface form-surface" data-dirty-guard>
+      {% csrf_token %}
+      <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+      <input type="hidden" name="form_type" value="lot">
+      <h2>Nuevo lote</h2>
+      <p class="muted small">El lote pertenece al producto y se comparte entre almacenes.</p>
+      {{ forms.lot.as_p }}
+      <button class="button primary">Crear lote</button>
+    </form>
+  </div>
+</section>
+
+<section class="surface catalog-locations" id="ubicaciones" aria-labelledby="locations-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">UBICACIONES DE {{ warehouse.city|upper }}</p>
+      <h2 id="locations-title">Ubicaciones de {{ warehouse.name }}</h2>
+      <p class="muted small">Cada almacén tiene sus propias ubicaciones. El código combina zona / estante / nivel.</p>
+      <p class="muted small">Ejemplo: Z-PT / E-02 / N-01 = zona de producto terminado, estante 2, nivel 1. En los ejemplos: MP = materia prima, COMP = componentes y QUIM = químicos. Un nivel puede contener varios lotes; no se valida capacidad ni compatibilidad de almacenamiento.</p>
+    </div>
+    <span class="status">{{ location_total }} en total · {{ active_location_total }} activa{{ active_location_total|pluralize }}</span>
+  </div>
+  {% if created_location %}
+    <div class="notice local-notice" role="status">Ubicación «{{ created_location.code }}» creada en {{ warehouse.name }} · {{ warehouse.city }}.</div>
+  {% endif %}
+  {% if location_total and not active_location_total %}
+    <div class="notice local-notice" role="status">Este almacén tiene {{ location_total }} ubicaciones, pero ninguna está activa. Las ubicaciones inactivas no aparecen en movimientos.</div>
+  {% endif %}
+  <div class="location-form-wrap">
+    <form method="post" class="location-form" data-dirty-guard>
+      {% csrf_token %}
+      <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+      <input type="hidden" name="form_type" value="location">
+      <h3>Nueva ubicación</h3>
+      <p class="muted small">Se creará en <strong>{{ warehouse.name }}</strong> · {{ warehouse.city }}. Crear una ubicación no crea existencias.</p>
+      {{ forms.location.as_p }}
+      <div class="form-actions"><button class="button primary">Crear ubicación</button></div>
+    </form>
+  </div>
+  <form class="search-row" method="get" role="search">
+    <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+    <label class="sr-only" for="location-search">Buscar ubicación por código</label>
+    <input id="location-search" name="q" value="{{ query }}" placeholder="Buscar por código de ubicación…" type="search">
+    <button class="button secondary">Buscar</button>
+    {% if query %}<a class="text-link" href="?warehouse={{ warehouse.id }}#ubicaciones">Limpiar</a>{% endif %}
+  </form>
+  {% if locations %}
+    <div class="table-scroll" tabindex="0" aria-label="Ubicaciones del almacén; desplace horizontalmente para ver todas las columnas">
+      <table>
+        <caption class="sr-only">Ubicaciones de {{ warehouse.name }}, con lotes y saldo físico</caption>
+        <thead><tr><th>Código</th><th>Estado</th><th class="numeric">Lotes</th><th class="numeric">Físico</th><th class="numeric">Reservado</th><th>Situación</th></tr></thead>
+        <tbody>
+          {% for location in locations %}
+            <tr>
+              <td><strong>{{ location.code }}</strong><small>{{ warehouse.city }}</small></td>
+              <td>{% if location.active %}<span class="status">Activa</span>{% else %}<span class="status neutral">Inactiva</span>{% endif %}</td>
+              <td class="numeric">{{ location.lot_count }}</td>
+              <td class="numeric">{% for total in location.unit_totals %}<div>{{ total.quantity|floatformat:'-4' }} {{ total.lot__product__unit }}</div>{% empty %}—{% endfor %}</td>
+              <td class="numeric muted">{% for total in location.unit_totals %}<div>{{ total.reserved|floatformat:'-4' }} {{ total.lot__product__unit }}</div>{% empty %}—{% endfor %}</td>
+              <td>
+                {% if location.quantity > 0 %}<span class="status">Con saldo</span>
+                {% elif location.lot_count %}<span class="status neutral">Sin saldo</span>
+                {% else %}<span class="status neutral">Sin movimientos</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footer"><span>{{ locations|length }} ubicación{{ locations|length|pluralize:"es" }} en esta consulta · Una ubicación sin saldo no representa existencias.</span><span>Las inactivas no se ofrecen en movimientos.</span></div>
+  {% else %}
+    <div class="empty">
+      {% if query %}
+        <h3>No hay ubicaciones que coincidan con «{{ query }}»</h3>
+        <p>Prueba con otro código o <a class="text-link" href="?warehouse={{ warehouse.id }}#ubicaciones">limpia la búsqueda</a>.</p>
+      {% else %}
+        <h3>Este almacén todavía no tiene ubicaciones</h3>
+        <p>Las ubicaciones son los lugares físicos donde se guardan los lotes. Crea la primera con el formulario de arriba; no se crea stock automáticamente.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

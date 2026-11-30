@@ -1,0 +1,12 @@
+{% if warehouses|length > 1 %}
+<form class="warehouse-select" method="get">
+  <label for="warehouse">Almacén activo</label>
+  <div class="inline">
+    <select name="warehouse" id="warehouse">
+      {% for item in warehouses %}<option value="{{ item.id }}" {% if item.id == warehouse.id %}selected{% endif %}>{{ item }}</option>{% endfor %}
+    </select>
+    <button class="button secondary">Cambiar</button>
+  </div>
+  <p class="help">El almacén activo se conserva al navegar y cambia el destino de las operaciones.</p>
+</form>
+{% endif %}

@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block title %}Reservar material · {{ order.number }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a la OT {{ order.number }}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">RESERVA · {{ warehouse.city|upper }}</p>
+    <h1>Reservar material</h1>
+    <p class="muted">{{ material.product.name }} · pendiente de reservar {{ material.to_reserve }} {{ material.product.unit }}.</p>
+  </div>
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {{ form.as_p }}
+  <div class="form-actions">
+    <button class="button primary">Reservar</button>
+    <a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+  <p class="help">La reserva reduce el disponible pero no el stock físico. La entrega posterior descuenta stock y registra el Kardex.</p>
+</form>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends 'base.html' %}{% block title %}OT {{ order.number }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'production_list' %}?warehouse={{ warehouse.id }}">← Volver a producción</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ORDEN DE TRABAJO · {{ warehouse.city|upper }}</p>
+    <h1>{{ order.number }}</h1>
+    <p class="muted">{{ order.product.name }} · {{ order.product.sku }} · BOM v{{ order.bom.version }} · Planificado: {{ order.quantity|floatformat:'-4' }} {{ order.product.unit }}</p>
+  </div>
+  {% if order.status == 'AUTORIZADA' %}<span class="status">Autorizada</span>
+  {% elif order.status == 'RESERVADA_PARCIAL' %}<span class="status warn">Reservada parcial</span>
+  {% elif order.status == 'RESERVADA' %}<span class="status">Reservada</span>
+  {% elif order.status == 'EN_EJECUCION' %}<span class="status warn">En ejecución</span>
+  {% elif order.status == 'PENDIENTE_CIERRE' %}<span class="status warn">Pendiente de cierre</span>
+  {% elif order.status == 'CANCELADA' %}<span class="status danger">Cancelada</span>
+  {% elif order.status == 'CERRADA' %}<span class="status neutral">Cerrada</span>
+  {% else %}<span class="status neutral">Borrador</span>{% endif %}
+</div>
+{% if order.cancel_reason %}<div class="notice error" role="status">Cancelada: {{ order.cancel_reason }}</div>{% endif %}
+<div class="form-actions purchase-actions">
+  {% if can_authorize_order %}
+    <form method="post" action="{% url 'work_order_authorize' order.pk %}">{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><button class="button primary">Autorizar OT</button></form>
+  {% endif %}
+  {% if can_cancel_order %}
+    <form method="post" action="{% url 'work_order_cancel' order.pk %}" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+      <label class="sr-only" for="cancel-reason">Motivo de cancelación</label>
+      <input id="cancel-reason" name="reason" maxlength="240" placeholder="Motivo de cancelación (opcional)">
+      <button class="button secondary">Cancelar OT</button>
+    </form>
+  {% endif %}
+  {% if can_bom %}<a class="text-link" href="{% url 'bom_detail' order.bom.pk %}?warehouse={{ warehouse.id }}">Ver BOM v{{ order.bom.version }} ↗</a>{% endif %}
+</div>
+<section class="surface"><div class="section-head"><div><h2>Declaración y cierre de producción</h2><p class="muted small">Supervisor declara consumo y producción; bodega inspecciona y recibe. Merma aprobada como pérdida separada.</p></div></div>
+{% if can_declare_production %}<div class="form-actions"><a class="button primary" href="{% url 'production_declare' order.pk %}?warehouse={{ warehouse.id }}">Declarar producción y consumo</a></div>{% endif %}
+{% for completion in completions %}<article class="material-item"><div class="production-head"><div><strong><a class="text-link" href="{% url 'completion_detail' completion.pk %}?warehouse={{ warehouse.id }}">Declaración #{{ completion.id }}</a></strong><small>{{ completion.created_by.username }} · {{ completion.created_at|date:'d/m/Y H:i' }}</small></div><span class="status {% if completion.status == 'PENDIENTE' %}warn{% elif completion.status == 'DEVUELTA' %}danger{% endif %}">{{ completion.get_status_display }}</span></div><p>{{ completion.quantity|floatformat:'-4' }} {{ order.product.unit }} · {{ completion.consumed_value|floatformat:6 }} BOB de material consumido.</p></article>{% empty %}<div class="empty"><h3>Sin declaración de producción</h3><p>Tras entregas, devoluciones y resolución de mermas, el supervisor puede declarar el consumo real y la cantidad producida.</p></div>{% endfor %}
+{% if completions.has_previous %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;completions_page={{ completions.previous_page_number }}">Anteriores</a>{% endif %}{% if completions.has_next %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;completions_page={{ completions.next_page_number }}">Siguientes</a>{% endif %}
+</section>
+<section class="surface">
+  <div class="section-head">
+    <div><h2>Materiales requeridos</h2><p class="muted small">Requerido, reservado, entregado y pendiente. Reservar reduce el disponible; entregar mueve stock y Kardex.</p></div>
+  </div>
+  {% if materials %}
+    <div class="material-list">
+      {% for material in materials %}
+        <article class="material-item">
+          <div class="production-head">
+            <div><strong>{{ material.product.name }}</strong><small>{{ material.product.sku }} · {{ material.product.unit }}</small></div>
+            {% if order.status == 'CERRADA' %}<span class="status neutral">Liquidado en cierre</span>
+            {% elif material.delivered_quantity >= material.required_quantity %}<span class="status neutral">Completado</span>
+            {% elif material.reserved_quantity > 0 %}<span class="status">Con reserva</span>
+            {% else %}<span class="status neutral">Sin reserva</span>{% endif %}
+          </div>
+          <dl class="material-quantities">
+            <div><dt>Requerido</dt><dd>{{ material.required_quantity|floatformat:'-4' }}</dd></div>
+            <div><dt>Reservado</dt><dd>{{ material.reserved_quantity|floatformat:'-4' }}</dd></div>
+            <div><dt>Entregado</dt><dd>{{ material.delivered_quantity|floatformat:'-4' }}</dd></div>
+            <div><dt>{% if order.status == 'CERRADA' %}Sin entregar (histórico){% else %}Pendiente{% endif %}</dt><dd class="available">{{ material.pending|floatformat:'-4' }}</dd></div>
+          </dl>
+          {% if can_reserve_material and material.to_reserve > 0 %}
+            <a class="button secondary" href="{% url 'work_order_reserve' order.pk material.pk %}?warehouse={{ warehouse.id }}">Reservar material</a>
+          {% endif %}
+          {% if material.reservations.all %}
+            <div class="reservation-list">
+              {% for reservation in material.reservations.all %}
+                <div class="reservation-item">
+                  <span><strong>{{ reservation.lot.code }}</strong> · {{ reservation.location.code }}<small>Reservado {{ reservation.quantity|floatformat:'-4' }} · Entregado {{ reservation.delivered_quantity|floatformat:'-4' }} · Disponible {{ reservation.remaining|floatformat:'-4' }}</small></span>
+                  {% if can_deliver_reservation and reservation.remaining > 0 %}
+                    <a class="button secondary" href="{% url 'reservation_deliver' reservation.pk %}?warehouse={{ warehouse.id }}">Entregar</a>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty"><h3>La OT no tiene materiales</h3><p>Revise la BOM y vuelva a crear la OT.</p></div>
+  {% endif %}
+</section>
+{% if order.authorized_by %}<div class="context-note"><span aria-hidden="true">✓</span><p><strong>Autorizada por {{ order.authorized_by.username }}</strong> el {{ order.authorized_at|date:'d/m/Y H:i' }}. La reserva no mueve stock; la entrega sí.</p></div>{% endif %}
+<section class="surface">
+  <div class="section-head"><div><h2>Entregas, devoluciones y mermas</h2><p class="muted small">Cada entrega conserva su cantidad original. Consulte devoluciones y actas por despacho.</p></div></div>
+  {% for delivery in deliveries %}<article class="material-item"><div class="production-head"><div><strong>{{ delivery.lot.product.name }} · lote {{ delivery.lot.code }}</strong><small>Entrega #{{ delivery.id }} · {{ delivery.document }}</small></div><a class="button secondary" href="{% url 'delivery_dispositions' delivery.pk %}?warehouse={{ warehouse.id }}">Devoluciones y mermas #{{ delivery.id }}</a></div>
+  <p>Entregado {{ delivery.quantity|floatformat:'-4' }} · Devuelto {{ delivery.returned|floatformat:'-4' }} · Merma aprobada {{ delivery.scrapped|floatformat:'-4' }} · Merma pendiente {{ delivery.scrap_pending|floatformat:'-4' }} · {% if order.status == 'PENDIENTE_CIERRE' or order.status == 'CERRADA' %}Consumo declarado{% else %}Aún justificable{% endif %} {{ delivery.justifiable|floatformat:'-4' }} {{ delivery.lot.product.unit }}</p></article>
+  {% empty %}<div class="empty"><h3>Sin entregas registradas</h3><p>Las devoluciones y mermas requieren un despacho previo contra esta OT.</p></div>{% endfor %}
+  {% if deliveries.has_previous %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;deliveries_page={{ deliveries.previous_page_number }}">Entregas anteriores</a>{% endif %}
+  {% if deliveries.has_next %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;deliveries_page={{ deliveries.next_page_number }}">Siguientes entregas</a>{% endif %}
+</section>
+{% endblock %}

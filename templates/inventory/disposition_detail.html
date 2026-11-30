@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% block title %}{{ event.get_kind_display }} #{{ event.id }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'delivery_dispositions' event.delivery_id %}?warehouse={{ warehouse.id }}">← Historial de la entrega #{{ event.delivery_id }}</a>
+<div class="page-heading"><div><p class="eyebrow">COMPROBANTE #{{ event.id }} · {{ order.number }}</p><h1>{{ event.get_kind_display }}</h1><p class="muted">{{ event.delivery.lot.product.name }} · lote {{ event.delivery.lot.code }} · {{ warehouse.name }}</p></div><span class="status {% if event.status == 'PENDIENTE' %}warn{% else %}neutral{% endif %}">{{ event.get_status_display }}</span></div>
+<section class="surface form-surface"><dl class="receipt-data">
+  <div><dt>Cantidad</dt><dd>{{ event.quantity|floatformat:'-4' }} {{ event.delivery.lot.product.unit }}</dd></div>
+  <div><dt>Valor histórico de referencia</dt><dd>{{ event.total_cost|floatformat:6 }} BOB</dd></div>
+  <div><dt>Despacho original</dt><dd><a class="text-link" href="{% url 'receipt' event.delivery_id %}">#{{ event.delivery_id }} · {{ event.delivery.document }}</a></dd></div>
+  <div><dt>Documento de respaldo</dt><dd>{{ event.document }}</dd></div>
+  <div><dt>Inspección / justificación</dt><dd>{{ event.note }}</dd></div>
+  <div><dt>Registró</dt><dd>{{ event.created_by.username }} · {{ event.created_at|date:'d/m/Y H:i:s' }}</dd></div>
+  {% if event.location %}<div><dt>Ubicación de reingreso</dt><dd>{{ event.location.code }}</dd></div>{% endif %}
+  {% if event.reviewed_by %}<div><dt>Revisión de jefatura</dt><dd>{{ event.reviewed_by.username }} · {{ event.reviewed_at|date:'d/m/Y H:i:s' }}{% if event.review_reason %} · {{ event.review_reason }}{% endif %}</dd></div>{% endif %}
+</dl>
+{% if event.movement %}<a class="button secondary" href="{% url 'receipt' event.movement_id %}">Ver entrada en Kardex ↗</a>{% else %}<p class="help">La merma no genera otro movimiento de bodega. {% if event.status == 'RECHAZADA' %}El rechazo libera la cantidad y el valor comprometidos.{% elif event.status == 'PENDIENTE' %}Este importe es una referencia pendiente de aprobación.{% else %}El material queda registrado como merma de la OT.{% endif %}</p>{% endif %}
+</section>
+{% if show_review %}<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><h2>Revisión de jefatura</h2>
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if preview %}<div class="confirmation"><p class="eyebrow">REVISA ANTES DE CONFIRMAR</p><p>{% if form.cleaned_data.decision == 'APROBADA' %}Aprobar{% else %}Rechazar{% endif %} {{ event.quantity|floatformat:'-4' }} {{ event.delivery.lot.product.unit }} de merma.</p><p>{{ form.cleaned_data.reason }}</p></div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}<div class="form-actions">{% if preview %}<button class="button primary" name="confirm" value="yes">Confirmar revisión</button><button class="button secondary" formnovalidate>Actualizar revisión</button>{% else %}<button class="button primary">Revisar decisión</button>{% endif %}</div>
+</form>{% endif %}
+{% endblock %}

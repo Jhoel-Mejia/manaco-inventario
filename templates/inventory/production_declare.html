@@ -1,0 +1,18 @@
+{% extends 'base.html' %}{% block title %}Declarar producción · {{ order.number }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a {{ order.number }}</a>
+<div class="page-heading"><div><p class="eyebrow">CIERRE DE PRODUCCIÓN · {{ warehouse.city|upper }}</p><h1>Declarar producción</h1><p class="muted">{{ order.product.name }} · {{ order.product.sku }} · plan {{ order.quantity|floatformat:'-4' }} {{ order.product.unit }}</p></div></div>
+{% if pending_scrap %}<div class="notice error" role="status">Hay actas de merma pendientes. Jefatura debe resolverlas antes de declarar el cierre.</div>{% endif %}
+<section class="surface"><div class="section-head"><div><h2>Consumo a confirmar por entrega</h2><p class="muted small">El remanente solo se declarará consumido con su confirmación. Revise devoluciones y mermas primero.</p></div></div>
+{% for delivery in deliveries %}<article class="material-item"><strong>{{ delivery.lot.product.name }} · {{ delivery.lot.code }}</strong><p>Entrega #{{ delivery.id }}: {{ delivery.quantity|floatformat:'-4' }} · Devuelto {{ delivery.returned|floatformat:'-4' }} · Merma aprobada {{ delivery.scrapped|floatformat:'-4' }} · Pendiente de merma {{ delivery.scrap_pending|floatformat:'-4' }} · Remanente {{ delivery.justifiable|floatformat:'-4' }} {{ delivery.lot.product.unit }}</p><a class="text-link" href="{% url 'delivery_dispositions' delivery.pk %}?warehouse={{ warehouse.id }}">Revisar entrega ↗</a></article>{% empty %}<div class="empty"><h3>No hay entregas para liquidar</h3><p>La OT necesita materiales realmente entregados y consumidos.</p></div>{% endfor %}
+{% if deliveries.has_previous %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;page={{ deliveries.previous_page_number }}">Anterior</a>{% endif %}{% if deliveries.has_next %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;page={{ deliveries.next_page_number }}">Siguiente</a>{% endif %}
+</section>
+<form method="post" class="surface form-surface" data-dirty-guard data-operation-form>
+{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+{% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+{% if preview %}<div class="confirmation"><p class="eyebrow">REVISA ANTES DE CONFIRMAR</p><h2>{{ form.cleaned_data.quantity }} {{ order.product.unit }} producidos</h2><p>{{ form.cleaned_data.document }} · {{ form.cleaned_data.reason }}</p><p>Se congelarán materiales e importes y la OT quedará pendiente de recepción. Bodega podrá devolverla para corregir antes de ingresar stock.</p></div>{% endif %}
+{% include 'inventory/_form_fields.html' %}
+<p class="help">Valor terminado = entregado − devoluciones − merma aprobada. Sin mano de obra/gastos inventados. Los importes históricos quedarán visibles en la declaración; todavía no ingresa producto ni se liberan reservas.</p>
+<div class="form-actions">{% if preview %}<button class="button primary" name="confirm" value="yes" {% if not can_submit %}disabled{% endif %}>Confirmar declaración</button><button class="button secondary" formnovalidate>Actualizar revisión</button>{% else %}<button class="button primary" {% if not can_submit %}disabled{% endif %}>Revisar declaración</button>{% endif %}<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MANACO Inventario</string>
+    <string name="server_dialog_title">Configurar servidor MANACO</string>
+    <string name="server_dialog_hint">URL HTTPS o IP privada local</string>
+    <string name="btn_paste">Pegar</string>
+    <string name="btn_connect">Conectar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="err_title">Sin conexión con el servidor</string>
+    <string name="err_message">Compruebe la red y que el servidor esté activo.</string>
+    <string name="btn_retry">Reintentar conexión</string>
+    <string name="btn_change_server">Cambiar servidor</string>
+    <string name="invalid_uri_message">Dirección inválida. Use HTTPS o HTTP con IP privada o loopback, sin rutas, credenciales ni parámetros.</string>
+    <string name="export_browser_notice">Para descargar PDF o XLSX, abra el sistema en un navegador estándar.</string>
+    <string name="exit_title">MANACO</string>
+    <string name="exit_message">Seleccione una opción para continuar.</string>
+    <string name="btn_exit">Salir</string>
+</resources>

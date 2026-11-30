@@ -1,0 +1,8 @@
+{% load static %}<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Acceso · Inventario</title><link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml"><link rel="stylesheet" href="{% static 'app.css' %}"></head>
+<body class="login-page look-sobria"><main class="login-card"><span class="brand-mark" aria-hidden="true">i</span><p class="eyebrow">GESTIÓN DE INVENTARIO</p><h1>Todo en su lugar.</h1><p class="muted">Ingresa a tu espacio de trabajo para consultar existencias y registrar movimientos.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+{% if form.errors %}<div class="notice error" role="alert">No pudimos iniciar sesión. Revisa el usuario y la contraseña.</div>{% endif %}
+<label for="id_username">Usuario</label><input id="id_username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" spellcheck="false" required>
+<label for="id_password">Contraseña</label><input id="id_password" name="password" type="password" autocomplete="current-password" required>
+<button class="button primary full" type="submit">Ingresar <span aria-hidden="true">→</span></button></form>
+<p class="login-foot">Ingeniería de Control · Datos de demostración<br>Acceso según rol y almacén asignado.</p></main></body></html>

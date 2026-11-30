@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block title %}Producción{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">PRODUCCIÓN</p>
+    <h1>Órdenes de trabajo</h1>
+    <p class="muted">BOM versionada, autorización, reserva, entrega y cierre de producción.</p>
+  </div>
+  <div class="section-links">
+    {% if can_create_work_order and has_ready_bom %}<a class="button primary" href="{% url 'work_order_new' %}?warehouse={{ warehouse.id }}">＋ Nueva OT</a>{% endif %}
+    {% if can_bom %}<a class="text-link" href="{% url 'bom_list' %}?warehouse={{ warehouse.id }}">BOM ({{ bom_count }}) ↗</a>{% endif %}
+  </div>
+</div>
+{% include 'inventory/_warehouse_switch.html' %}
+<section class="surface">
+  <div class="section-head">
+    <div><h2>Órdenes del almacén</h2><p class="muted small">{{ page.paginator.count }} OT · La reserva reduce el disponible; la entrega mueve stock y Kardex.</p></div>
+  </div>
+  {% if page.paginator.count %}
+    <div class="production-list">
+      {% for order in page %}
+        <article class="production-item">
+          <div class="production-head">
+            <div><a class="product-name" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">{{ order.number }}</a><small>{{ order.product.name }} · {{ order.product.sku }}</small></div>
+            {% if order.status == 'AUTORIZADA' %}<span class="status">Autorizada</span>
+            {% elif order.status == 'RESERVADA_PARCIAL' %}<span class="status warn">Reservada parcial</span>
+            {% elif order.status == 'RESERVADA' %}<span class="status">Reservada</span>
+            {% elif order.status == 'EN_EJECUCION' %}<span class="status warn">En ejecución</span>
+            {% elif order.status == 'PENDIENTE_CIERRE' %}<span class="status warn">Pendiente de cierre</span>
+            {% elif order.status == 'CANCELADA' %}<span class="status danger">Cancelada</span>
+            {% elif order.status == 'CERRADA' %}<span class="status neutral">Cerrada</span>
+            {% else %}<span class="status neutral">Borrador</span>{% endif %}
+          </div>
+          <div class="production-meta">
+            <span>Planificado <strong>{{ order.quantity|floatformat:'-4' }} {{ order.product.unit }}</strong></span>
+            <span>BOM <strong>v{{ order.bom.version }}</strong></span>
+            <span>Materiales <strong>{{ order.materials.all|length }}</strong></span>
+            <span>Creada <strong>{{ order.created_at|date:'d/m/Y H:i' }}</strong></span>
+          </div>
+          <a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">Ver OT ↗</a>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <h3>No hay órdenes de trabajo para este almacén</h3>
+      {% if can_create_work_order and has_ready_bom %}<p>Crea una OT a partir de una receta (BOM) activa.</p><a class="button secondary" href="{% url 'work_order_new' %}?warehouse={{ warehouse.id }}">Crear OT</a>
+      {% elif can_bom %}<p>Primero prepara una receta para un producto fabricable: registra sus componentes y actívala.</p><a class="button secondary" href="{% url 'bom_list' %}?warehouse={{ warehouse.id }}">Preparar receta (BOM)</a>
+      {% elif can_create_work_order %}<p>Jefatura debe crear y activar una receta para un producto fabricable. Después podrás crear la primera OT.</p>
+      {% else %}<p>Cuando el supervisor cree una OT, aparecerá aquí para autorizar, reservar o entregar.</p>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

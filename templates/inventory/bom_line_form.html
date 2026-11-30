@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block title %}Agregar componente · BOM v{{ bom.version }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'bom_detail' bom.pk %}?warehouse={{ warehouse.id }}">← Volver a la BOM {{ bom.product.sku }} v{{ bom.version }}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">BOM · {{ bom.product.sku }}</p>
+    <h1>Agregar componente</h1>
+    <p class="muted">Indica cuánto componente requiere una unidad de {{ bom.product.name }} ({{ bom.product.unit }}). Estas cantidades planifican; agregar la receta no consume stock.</p>
+  </div>
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions">
+    <button class="button primary">Agregar componente</button>
+    <a class="text-link" href="{% url 'bom_detail' bom.pk %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

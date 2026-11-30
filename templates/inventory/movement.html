@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block title %}Registrar movimiento{% endblock %}{% block section %}Movimientos{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'stock' %}?warehouse={{ warehouse.id }}">← Volver a existencias</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">{{ warehouse.city|upper }}</p>
+    <h1>Registrar movimiento</h1>
+    <p class="muted">{{ warehouse.name }} · Elige el lote y registra la cantidad real.</p>
+  </div>
+</div>
+{% if not active_location_count %}
+  <div class="notice" role="status">
+    <strong>Este almacén no tiene ubicaciones activas.</strong>
+    {% if can_catalog %}Crea una en <a class="text-link" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}#ubicaciones">Catálogo y ubicaciones</a>.{% else %}Solicita a jefatura que cree una ubicación para este almacén.{% endif %}
+  </div>
+  <p><a class="button secondary" href="{% url 'stock' %}?warehouse={{ warehouse.id }}">Volver a existencias</a></p>
+{% else %}
+<form method="post" class="surface form-surface" id="movement-form">
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {{ form.key }}
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% if preview %}
+    <div class="confirmation">
+      <p class="eyebrow">REVISA ANTES DE CONFIRMAR</p>
+      <h2>{% if form.cleaned_data.kind == 'ENTRADA' %}Entrada{% else %}Salida de almacén{% endif %} · {{ form.cleaned_data.quantity }} {{ form.cleaned_data.lot.product.unit }}</h2>
+      <p>{{ form.cleaned_data.lot.product.name }} · {{ form.cleaned_data.lot.code }}</p>
+      <p>{{ form.cleaned_data.location.code }} · Documento {{ form.cleaned_data.document }}</p>
+      <p class="muted">Se actualizarán las existencias y se registrará el movimiento en Kardex.</p>
+    </div>
+  {% endif %}
+  <div class="form-grid">
+    {% for field in form.visible_fields %}
+      <div class="field {% if field.name == 'note' %}wide{% endif %}" {% if field.name == 'unit_cost' %}id="cost-field"{% endif %}>
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required and field.name != 'unit_cost' %}<span class="optional"> · opcional</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="help" id="{{ field.id_for_label }}_helptext">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions">
+    {% if preview %}
+      <button class="button primary" name="confirm" value="yes">Confirmar movimiento</button>
+      <button class="button secondary" name="edit" value="yes" formnovalidate>Actualizar revisión</button>
+    {% else %}
+      <button class="button primary">Revisar movimiento <span aria-hidden="true">→</span></button>
+    {% endif %}
+    <a class="text-link" href="{% url 'stock' %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+  <p class="help">Las salidas se valoran al costo promedio vigente. Los lotes vencidos o bloqueados no se pueden despachar.</p>
+</form>
+{% endif %}
+{% endblock %}

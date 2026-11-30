@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block title %}Nueva OC{% endblock %}{% block section %}Compras{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'purchase_list' %}?warehouse={{ warehouse.id }}">← Volver a compras</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">COMPRAS · {{ warehouse.city|upper }}</p>
+    <h1>Nueva orden de compra</h1>
+    <p class="muted">Se creará en {{ warehouse.name }}. La OC no mueve stock hasta que se reciba.</p>
+  </div>
+</div>
+{% if not form.supplier.field.queryset %}
+  <div class="notice" role="status">No hay proveedores activos. <a class="text-link" href="{% url 'supplier_list' %}?warehouse={{ warehouse.id }}">Crea uno</a> antes de emitir la OC.</div>
+{% endif %}
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {{ form.as_p }}
+  <div class="form-actions">
+    <button class="button primary">Crear OC</button>
+    <a class="text-link" href="{% url 'purchase_list' %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+  <p class="help">Después de crearla podrás agregar líneas y aprobarla. Una OC aprobada ya no se edita.</p>
+</form>
+{% endblock %}

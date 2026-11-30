@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% block title %}Reportes históricos{% endblock %}{% block section %}Reportes{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">CONSULTA Y AUDITORÍA</p><h1>Reportes históricos</h1><p class="muted">Físico registrado e importes históricos. No representa reservas ni calidad de lotes en el pasado.</p></div></div>
+{% include 'inventory/_warehouse_switch.html' %}
+<nav class="form-actions report-tabs" aria-label="Tipo de reporte">
+  <a class="button {% if kind == 'stock' %}primary{% else %}secondary{% endif %}" href="?warehouse={{ warehouse.id }}&amp;kind=stock" {% if kind == 'stock' %}aria-current="page"{% endif %}>Existencias al corte</a>
+  <a class="button {% if kind == 'kardex' %}primary{% else %}secondary{% endif %}" href="?warehouse={{ warehouse.id }}&amp;kind=kardex" {% if kind == 'kardex' %}aria-current="page"{% endif %}>Kardex por período</a>
+</nav>
+{% if report_error %}<div class="notice error" role="alert" id="form-error" tabindex="-1">{{ report_error }}</div>{% endif %}
+<form method="get" class="surface form-surface">
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="generate" value="yes">
+  <h2>{% if kind == 'stock' %}Existencias físicas al corte{% else %}Kardex valorado por período{% endif %}</h2>
+  <p class="help">Fechas por día completo, inclusive, en America/La_Paz. Nombres y familias del catálogo actual. Hasta 5000 filas; si excede, restrinja filtros.</p>
+  {% if form.non_field_errors %}<div class="notice error" role="alert" id="form-error" tabindex="-1">{{ form.non_field_errors }}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions"><button class="button primary">Generar reporte</button></div>
+</form>
+{% if report %}
+<section class="surface form-surface"><h2>Consulta generada</h2><dl class="receipt-data">
+  {% for label,value in metadata %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+  <div><dt>Referencia</dt><dd>{{ report.id }}</dd></div>
+</dl><p class="help">Copia fija de {{ page.paginator.count }} filas, válida durante 30 minutos. Paginar y exportar conserva estos datos aunque haya movimientos nuevos. Para actualizar, genere otra consulta.</p>
+<div class="form-actions">
+{% if can_export_reports %}
+  <form method="post" data-no-preprobe action="{% url 'report_export' 'pdf' %}">{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><input type="hidden" name="report" value="{{ report.id }}"><input type="hidden" name="kind" value="{{ kind }}">{% for key,value in report.filters.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<button class="button primary">Descargar PDF</button></form>
+  <form method="post" data-no-preprobe action="{% url 'report_export' 'xlsx' %}">{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><input type="hidden" name="report" value="{{ report.id }}"><input type="hidden" name="kind" value="{{ kind }}">{% for key,value in report.filters.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<button class="button secondary">Descargar XLSX</button></form>
+<p class="muted export-note">Las descargas PDF y XLSX requieren abrir el sistema desde un navegador web estándar (PC o móvil).</p>{% else %}<p class="help">Gerencia puede descargar PDF y XLSX. Jefatura consulta los mismos reportes en pantalla.</p>{% endif %}
+</div>
+</section>
+<div class="metrics report-summary" aria-label="Totales de la consulta">
+{% for item in summary %}<div><span>{{ item.label }}</span>{% if item.quantity %}<strong>{{ item.quantity }}</strong><small>{{ item.unit }}</small>{% endif %}{% if item.value %}<strong>{{ item.value }}</strong><small>BOB</small>{% endif %}</div>{% endfor %}
+</div>
+<section class="surface"><div class="section-head"><div><h2>{{ report.title }}</h2><p class="muted small">{{ report.product_label }} · {{ page.paginator.count }} filas. Cantidades sin ceros sobrantes; importes a dos decimales y unitarios hasta seis. Totales calculados antes de redondear: la suma visible de líneas puede diferir un centavo. XLSX conserva originales en Exactos.</p></div></div>
+<div class="table-scroll" tabindex="0" aria-label="Resultado del reporte; desplace para ver todas las columnas"><table>
+<thead><tr>{% for column in report.columns %}<th scope="col" {% if column.1 == 'quantity' or column.1 == 'money' or column.1 == 'unit_cost' %}class="numeric"{% endif %}>{{ column.0 }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in page %}<tr>{% for cell in row %}<td {% if cell.numeric %}class="numeric"{% endif %}>{% if cell.movement_id %}<a class="text-link" href="{% url 'receipt' cell.movement_id %}">#{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ report.columns|length }}"><div class="empty"><h3>Sin datos para estos filtros</h3><p>El resultado corresponde a los movimientos registrados hasta la fecha indicada.</p></div></td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="table-footer"><span>{{ page.number }} / {{ page.paginator.num_pages }} · Copia fija</span><span>{% if page.has_previous %}<a class="text-link" href="?{{ report_query }}&amp;page={{ page.previous_page_number }}">Anterior</a>{% endif %} {% if page.has_next %}<a class="text-link" href="?{{ report_query }}&amp;page={{ page.next_page_number }}">Siguiente</a>{% endif %}</span></div>
+</section>
+{% else %}<div class="context-note"><span aria-hidden="true">i</span><p>Seleccione filtros y pulse Generar reporte. El Kardex general sigue disponible; estas consultas no modifican existencias.</p></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,1 @@
+{% if error %}<span class="status danger">Requiere revisión</span>{% elif level == 'ROJO' %}<span class="status danger">Rojo · En seguridad</span>{% elif level == 'AMARILLO' %}<span class="status warn">Amarillo · En reposición</span>{% elif level == 'VERDE' %}<span class="status">Verde · Sobre ROP</span>{% else %}<span class="status neutral">Sin calibrar</span>{% endif %}

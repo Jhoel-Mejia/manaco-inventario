@@ -1,0 +1,6 @@
+<dl class="control-quantities">
+<div><dt>Disponible para despachar</dt><dd>{{ measurement.available|floatformat:'-4' }}</dd></div>
+<div><dt>Posición de reposición</dt><dd>{{ measurement.position|floatformat:'-4' }}</dd></div>
+<div><dt>En pedido · OC aprobada</dt><dd>{{ measurement.on_order|floatformat:'-4' }}</dd></div>
+<div><dt>En tránsito apto entrante</dt><dd>{{ measurement.in_transit|floatformat:'-4' }}</dd></div>
+</dl>

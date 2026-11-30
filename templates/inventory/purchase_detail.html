@@ -1,0 +1,102 @@
+{% extends 'base.html' %}{% block title %}OC {{ order.number }}{% endblock %}{% block section %}Compras{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'purchase_list' %}?warehouse={{ warehouse.id }}">← Volver a compras</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ORDEN DE COMPRA · {{ warehouse.city|upper }}</p>
+    <h1>{{ order.number }}</h1>
+    <p class="muted">{{ order.supplier.name }} · {{ warehouse.name }} · Creada por {{ order.created_by.username }} el {{ order.created_at|date:'d/m/Y H:i' }}</p>
+  </div>
+  <div class="purchase-status">
+    {% if order.status == 'APROBADA' %}<span class="status">Aprobada</span>
+    {% elif order.status == 'RECIBIDA_PARCIAL' %}<span class="status warn">Recibida parcial</span>
+    {% elif order.status == 'CANCELADA' %}<span class="status danger">Cancelada</span>
+    {% elif order.status == 'CERRADA' %}<span class="status neutral">Cerrada</span>
+    {% else %}<span class="status neutral">Borrador</span>{% endif %}
+  </div>
+</div>
+{% if order.cancel_reason %}<div class="notice error" role="status">Cancelada: {{ order.cancel_reason }}</div>{% endif %}
+{% for recommendation in replenishments %}<div class="notice">Origen: recomendación de reposición #{{ recommendation.pk }} · {{ recommendation.policy.product.name }}. <a class="text-link" href="{% url 'control_policy' recommendation.policy_id %}?warehouse={{ warehouse.id }}">Ver política y medición ↗</a></div>{% endfor %}
+{% if can_catalog %}
+  <div class="form-actions purchase-actions">
+    {% if order.status == 'BORRADOR' %}
+      <a class="button primary" href="{% url 'purchase_line_new' order.pk %}?warehouse={{ warehouse.id }}">＋ Agregar línea</a>
+      <form method="post" action="{% url 'purchase_approve' order.pk %}">{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><button class="button primary">Aprobar OC</button></form>
+    {% endif %}
+    {% if order.status == 'BORRADOR' or order.status == 'APROBADA' %}
+      {% if not has_received %}
+        <form method="post" action="{% url 'purchase_cancel' order.pk %}" class="inline-form">
+          {% csrf_token %}
+          <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+          <label class="sr-only" for="cancel-reason">Motivo de cancelación</label>
+          <input id="cancel-reason" name="reason" maxlength="240" placeholder="Motivo de cancelación (opcional)">
+          <button class="button secondary">Cancelar OC</button>
+        </form>
+      {% endif %}
+    {% endif %}
+    <a class="text-link" href="{% url 'supplier_list' %}?warehouse={{ warehouse.id }}">Proveedores ↗</a>
+  </div>
+{% endif %}
+<section class="surface">
+  <div class="section-head">
+    <div>
+      <h2>Líneas de la orden</h2>
+      <p class="muted small">Pedido, recibido y pendiente por producto. La recepción se hace línea por línea.</p>
+    </div>
+    {% if order.expected_on %}<span class="status neutral">Prevista {{ order.expected_on|date:'d/m/Y' }}</span>{% endif %}
+  </div>
+  {% if order.lines.all %}
+    <div class="table-scroll purchase-lines-table" tabindex="0" aria-label="Líneas de la orden de compra">
+      <table>
+        <thead><tr><th>Producto</th><th class="numeric">Pedido</th><th class="numeric">Recibido</th><th class="numeric">Pendiente</th><th class="numeric">Costo unitario</th><th class="numeric">Total BOB</th><th>Acción</th></tr></thead>
+        <tbody>
+          {% for line in order.lines.all %}
+            <tr>
+              <td>{{ line.product.name }}<small>{{ line.product.sku }} · {{ line.product.unit }}</small></td>
+              <td class="numeric">{{ line.quantity|floatformat:'-4' }}</td>
+              <td class="numeric">{{ line.received_quantity|floatformat:'-4' }}</td>
+              <td class="numeric {% if line.pending > 0 %}available{% endif %}">{{ line.pending|floatformat:'-4' }}</td>
+              <td class="numeric">{{ line.unit_cost|floatformat:'-6' }}</td>
+              <td class="numeric">{{ line.total|floatformat:2 }}</td>
+              <td>
+                {% if can_receive and line.pending > 0 %}
+                  <a class="button secondary" href="{% url 'purchase_receive' order.pk line.pk %}?warehouse={{ warehouse.id }}">Recibir</a>
+                {% else %}
+                  <span class="muted small">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mobile-purchase-lines" aria-label="Líneas de la orden en pantalla estrecha">
+      {% for line in order.lines.all %}
+        <article>
+          <strong>{{ line.product.name }}</strong><small>{{ line.product.sku }} · {{ line.product.unit }}</small>
+          <dl class="mobile-quantities">
+            <div><dt>Pedido</dt><dd>{{ line.quantity|floatformat:'-4' }}</dd></div>
+            <div><dt>Recibido</dt><dd>{{ line.received_quantity|floatformat:'-4' }}</dd></div>
+            <div><dt>Pendiente</dt><dd>{{ line.pending|floatformat:'-4' }}</dd></div>
+          </dl>
+          <p class="muted small">Costo {{ line.unit_cost|floatformat:'-6' }} BOB · Total {{ line.total|floatformat:2 }} BOB</p>
+          {% if can_receive and line.pending > 0 %}<a class="button secondary" href="{% url 'purchase_receive' order.pk line.pk %}?warehouse={{ warehouse.id }}">Recibir</a>{% endif %}
+        </article>
+      {% endfor %}
+    </div>
+    <div class="table-footer">
+      <span>Total estimado {{ order.total_value|floatformat:2 }} BOB · Pendiente en {{ order.pending_lines }} línea{{ order.pending_lines|pluralize }}.</span>
+      <span>La OC no mueve stock hasta la recepción.</span>
+    </div>
+  {% else %}
+    <div class="empty">
+      <h3>Esta OC todavía no tiene líneas</h3>
+      <p>Agrega al menos una línea antes de aprobarla.</p>
+      {% if can_catalog and order.status == 'BORRADOR' %}<a class="button secondary" href="{% url 'purchase_line_new' order.pk %}?warehouse={{ warehouse.id }}">Agregar línea</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% if order.approved_by %}
+  <div class="context-note"><span aria-hidden="true">✓</span><p><strong>Aprobada por {{ order.approved_by.username }}</strong> el {{ order.approved_at|date:'d/m/Y H:i' }}. Una OC aprobada no se edita; se recibe o se cancela si no tiene recepciones.</p></div>
+{% endif %}
+{% endblock %}

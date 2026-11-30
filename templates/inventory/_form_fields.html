@@ -1,0 +1,6 @@
+{# El resumen no-campo se renderiza una sola vez en la plantilla del formulario. #}
+<div class="form-grid">
+  {% for field in form %}
+    {% if field.is_hidden %}{{ field }}{% else %}<div class="wide">{{ field.as_field_group }}</div>{% endif %}
+  {% endfor %}
+</div>

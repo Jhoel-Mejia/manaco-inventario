@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% block title %}Nueva OT{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'production_list' %}?warehouse={{ warehouse.id }}">← Volver a producción</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">PRODUCCIÓN · {{ warehouse.city|upper }}</p>
+    <h1>Nueva orden de trabajo</h1>
+    <p class="muted">La OT toma la BOM activa del producto. Sus materiales quedan fijados al crearla.</p>
+  </div>
+</div>
+{% if not has_ready_bom %}
+  <div class="notice" role="status"><p>No hay productos fabricables con una receta (BOM) activa y con componentes.</p>
+  {% if can_bom %}<a class="button secondary" href="{% url 'bom_list' %}?warehouse={{ warehouse.id }}">Preparar receta (BOM)</a>{% else %}<p>Solicite a jefatura que registre el producto fabricable, cree su receta y la active. Después podrá crear la OT.</p>{% endif %}</div>
+{% endif %}
+{% if has_ready_bom or form.is_bound %}
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions">
+    <button class="button primary" {% if not has_ready_bom %}disabled{% endif %}>Crear OT</button>
+    <a class="text-link" href="{% url 'production_list' %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+  <p class="help">La OT queda en borrador hasta que jefatura la autorice. Autorizar no mueve stock.</p>
+</form>
+{% endif %}
+{% endblock %}

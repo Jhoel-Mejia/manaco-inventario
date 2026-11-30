@@ -1,0 +1,4 @@
+{% if row.policy %}<a class="text-link" href="{% url 'control_policy' row.policy.pk %}?warehouse={{ warehouse.id }}">Ver política y explicación ↗</a>{% endif %}
+{% if can_calibrate %}<a class="text-link" href="{% url 'control_calibrate' %}?warehouse={{ warehouse.id }}&amp;product={{ row.product.pk }}">Calibrar</a>{% endif %}
+{% if row.recommendation %}<span class="status warn">Sugerido {{ row.recommendation.quantity|floatformat:'-4' }} {{ row.product.unit }}</span>{% if can_calibrate %}<a class="button secondary" href="{% url 'control_order' row.recommendation.pk %}?warehouse={{ warehouse.id }}">Revisar compra</a>{% endif %}{% endif %}
+{% if row.draft %}<span class="small">{{ row.draft.purchase_line.purchase_order.number }} en borrador; pendiente de aprobación.</span>{% endif %}

@@ -1,0 +1,45 @@
+{% load static %}<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light"><title>{% block title %}Inventario{% endblock %} · Gestión de inventario</title>
+<link rel="manifest" href="{% url 'pwa_manifest' %}">
+<meta name="theme-color" content="#25322c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml"><link rel="stylesheet" href="{% static 'app.css' %}"><script defer src="{% static 'app.js' %}"></script></head>
+<body class="look-{{ look|default:'sobria' }}">
+<a class="skip" href="#main">Ir al contenido</a>
+<div class="app-layout">
+<aside class="sidebar" aria-label="Navegación principal">
+  <a class="brand" href="{% url 'stock' %}?warehouse={{ warehouse.id }}"><span class="brand-mark" aria-hidden="true">i</span><span>Inventario<small>Gestión de inventario</small></span></a>
+  <span class="nav-caption">ESPACIO DE TRABAJO</span>
+  <nav><a href="{% url 'stock' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'stock' %}aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Existencias</a>
+  {% if can_write %}<a href="{% url 'movement_new' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'movement_new' %}aria-current="page"{% endif %}><span aria-hidden="true">⇄</span> Registrar movimiento</a>{% endif %}
+  {% if can_purchase %}<a href="{% url 'purchase_list' %}?warehouse={{ warehouse.id }}" {% if 'purchase' in request.resolver_match.url_name %}aria-current="page"{% endif %}><span aria-hidden="true">▤</span> Compras</a>{% endif %}
+  {% if can_production %}<a href="{% url 'production_list' %}?warehouse={{ warehouse.id }}" {% if 'work_order' in request.resolver_match.url_name or 'bom' in request.resolver_match.url_name or 'reservation' in request.resolver_match.url_name or 'disposition' in request.resolver_match.url_name or 'completion' in request.resolver_match.url_name or 'production' in request.resolver_match.url_name %}aria-current="page"{% endif %}><span aria-hidden="true">▣</span> Producción</a>{% endif %}
+  {% if can_transfer %}<a href="{% url 'transfer_list' %}?warehouse={{ warehouse.id }}" {% if 'transfer' in request.resolver_match.url_name %}aria-current="page"{% endif %}><span aria-hidden="true">⇆</span> Transferencias</a>{% endif %}
+  {% if can_control %}<a href="{% url 'control_dashboard' %}?warehouse={{ warehouse.id }}" {% if 'control' in request.resolver_match.url_name or 'simulation' in request.resolver_match.url_name %}aria-current="page"{% endif %}><span aria-hidden="true">◷</span> Control de reposición</a>{% endif %}
+  <a href="{% url 'kardex' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'kardex' %}aria-current="page"{% endif %}><span aria-hidden="true">≡</span> Kardex</a>
+  {% if can_report %}<a href="{% url 'reports' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_export' %}aria-current="page"{% endif %}><span aria-hidden="true">▥</span> Reportes</a>{% endif %}
+  {% if can_catalog %}<a href="{% url 'catalog' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'catalog' %}aria-current="page"{% endif %}><span aria-hidden="true">⊞</span> Catálogo y ubicaciones</a>{% endif %}
+  <a href="{% url 'design' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'design' %}aria-current="page"{% endif %}><span aria-hidden="true">◐</span> Propuestas visuales</a></nav>
+  <div class="sidebar-note"><span class="dot" aria-hidden="true"></span> Datos de demostración<p>Ingeniería de Control<br>Cochabamba · Santa Cruz</p></div>
+  <div class="account"><span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span><span>{{ request.user.username }}<small>{{ role }}</small></span>
+  <form action="{% url 'logout' %}" method="post" data-no-preprobe>{% csrf_token %}<button class="signout" title="Cerrar sesión" aria-label="Cerrar sesión">Salir ↪</button></form></div>
+</aside>
+<div class="workspace">
+<header class="topbar">
+  <span class="breadcrumb">Gestión de inventario <span aria-hidden="true">/</span> {% block section %}Almacén{% endblock %}</span>
+  <div class="topbar-context">
+    <span class="warehouse-badge"><span>Almacén activo</span><strong>{{ warehouse.name }}</strong><small>{{ warehouse.city }}</small></span>
+    <div class="sync-status" id="sync-status-bar" role="status" aria-live="polite"><span class="sync-dot" aria-hidden="true"></span><span id="sync-status-label">En línea</span></div>
+    <div class="mobile-account"><span class="mobile-user"><strong>{{ request.user.username }}</strong><small>{{ role }}</small></span><form class="mobile-logout-form" action="{% url 'logout' %}" method="post" data-no-preprobe>{% csrf_token %}<button class="signout" aria-label="Cerrar sesión">Salir ↪</button></form></div>
+  </div>
+</header>
+<div id="connectivity-alert" class="notice error notice-offline" role="alert" tabindex="-1" hidden><span>Sin conexión con el servidor. Modo de solo lectura: los datos escritos permanecen en pantalla.</span><button type="button" class="button secondary" id="retry-connectivity-btn">Reintentar conexión</button></div>
+<main id="main" tabindex="-1">
+  {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer>{% if prototype %}Boceto estático · Controles ilustrativos · {% endif %}Datos sintéticos de demostración</footer>
+</div></div>
+</body></html>

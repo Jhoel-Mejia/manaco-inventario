@@ -1,0 +1,23 @@
+<div class="empty stock-empty">
+{% if query %}
+  <h3>No hay existencias que coincidan con «{{ query }}»</h3>
+  <p>Prueba con otro SKU, producto o lote.</p>
+  <a class="text-link" href="?warehouse={{ warehouse.id }}">Limpiar búsqueda</a>
+{% elif not active_location_count %}
+  <h3>Este almacén todavía no tiene ubicaciones activas</h3>
+  {% if location_count %}
+    <p>Hay {{ location_count }} ubicación{{ location_count|pluralize:"es" }} registrada{{ location_count|pluralize }}, pero ninguna está activa. Revisa el listado de ubicaciones o crea una nueva.</p>
+  {% else %}
+    <p>Las ubicaciones son los lugares físicos donde se guardan los lotes. Sin una ubicación no se puede registrar una entrada.</p>
+  {% endif %}
+  {% if can_catalog %}
+    <a class="button secondary" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}#ubicaciones">Crear ubicación</a>
+  {% else %}
+    <p class="muted small">Solicita a jefatura que cree una ubicación para este almacén.</p>
+  {% endif %}
+{% else %}
+  <h3>Las ubicaciones existen, pero no hay existencias registradas</h3>
+  <p>Registra una entrada para comenzar a ver saldos en este almacén.</p>
+  {% if can_write %}<a class="button secondary" href="{% url 'movement_new' %}?warehouse={{ warehouse.id }}">Registrar entrada</a>{% endif %}
+{% endif %}
+</div>

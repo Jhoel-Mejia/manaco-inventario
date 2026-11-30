@@ -1,0 +1,37 @@
+{% extends 'base.html' %}{% block title %}Declaración #{{ completion.id }} · {{ order.number }}{% endblock %}{% block section %}Producción{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a {{ order.number }}</a>
+<div class="page-heading"><div><p class="eyebrow">DECLARACIÓN #{{ completion.id }} · {{ warehouse.city|upper }}</p><h1>Producción declarada</h1><p class="muted">{{ order.product.name }} · {{ completion.quantity|floatformat:'-4' }} {{ order.product.unit }}</p></div><span class="status {% if completion.status == 'PENDIENTE' %}warn{% elif completion.status == 'DEVUELTA' %}danger{% endif %}">{{ completion.get_status_display }}</span></div>
+<section class="surface form-surface"><h2>Valoración de materiales</h2><dl class="receipt-data">
+<div><dt>Entregado</dt><dd>{{ completion.delivered_value|floatformat:6 }} BOB</dd></div>
+<div><dt>Devolución útil</dt><dd>{{ completion.returned_value|floatformat:6 }} BOB</dd></div>
+<div><dt>Merma aprobada — pérdida separada</dt><dd>{{ completion.scrap_value|floatformat:6 }} BOB</dd></div>
+<div><dt>Consumo / valor del producto fabricado</dt><dd>{{ completion.consumed_value|floatformat:6 }} BOB</dd></div>
+<div><dt>Declaró consumo y producción</dt><dd>{{ completion.created_by.username }} · {{ completion.created_at|date:'d/m/Y H:i:s' }}</dd></div>
+<div><dt>Documento de producción</dt><dd>{{ completion.document }}</dd></div>
+{% if completion.reason %}<div><dt>Justificación de diferencias</dt><dd>{{ completion.reason }}</dd></div>{% endif %}
+{% if completion.reviewed_by %}<div><dt>Revisó bodega</dt><dd>{{ completion.reviewed_by.username }} · {{ completion.reviewed_at|date:'d/m/Y H:i:s' }} · {{ completion.review_reason }}</dd></div>{% endif %}
+</dl><p class="help">Política de demostración: merma separada, sin costos laborales/fabriles supuestos. El material ya entregado no se descuenta de nuevo.</p>
+{% if completion.movement %}<p>Lote fabricado: <strong>{{ completion.movement.lot.code }}</strong> · {{ completion.movement.location.code }}</p><a class="button primary" href="{% url 'receipt' completion.movement_id %}">Ver ingreso y Kardex ↗</a>{% elif completion.status == 'DEVUELTA' %}<p class="help">Sin ingreso de stock. El supervisor puede corregir materiales y preparar una nueva declaración desde la OT.</p>{% else %}<p class="help">Materiales congelados; sin ingreso de stock hasta recepción conforme de bodega.</p>{% endif %}
+</section>
+<section class="surface"><div class="section-head"><div><h2>Balance confirmado por entrega</h2><p class="muted small">Entregado = devolución útil + merma aprobada + consumo declarado. Cada línea conserva su propia unidad.</p></div></div>
+{% for line in lines %}<article class="material-item"><strong>{{ line.delivery.lot.product.name }} · lote {{ line.delivery.lot.code }}</strong><p>Entrega #{{ line.delivery_id }}: {{ line.delivery.quantity|floatformat:'-4' }} · Devuelto {{ line.returned_quantity|floatformat:'-4' }} · Merma {{ line.scrap_quantity|floatformat:'-4' }} · Consumido {{ line.consumed_quantity|floatformat:'-4' }} {{ line.delivery.lot.product.unit }}</p><p>Valor consumido: {{ line.consumed_value|floatformat:6 }} BOB</p><a class="text-link" href="{% url 'delivery_dispositions' line.delivery_id %}?warehouse={{ warehouse.id }}">Ver trazabilidad ↗</a></article>{% endfor %}
+{% if lines.has_previous %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;page={{ lines.previous_page_number }}">Anterior</a>{% endif %}{% if lines.has_next %}<a class="text-link" href="?warehouse={{ warehouse.id }}&amp;page={{ lines.next_page_number }}">Siguiente</a>{% endif %}
+</section>
+{% if can_review %}<div class="completion-actions">
+<form method="post" class="surface form-surface completion-action-receive" data-dirty-guard data-operation-form>
+{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><input type="hidden" name="action" value="receive"><h2>Recibir producto e inspeccionar</h2><p class="muted">Confirme únicamente si recibió físicamente la totalidad declarada.</p>
+{% if receive_form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ receive_form.non_field_errors }}</div>{% endif %}
+{% if preview and action == 'receive' %}<div class="confirmation"><p class="eyebrow">REVISA ANTES DE CONFIRMAR</p><h3>Recibir {{ completion.quantity|floatformat:'-4' }} {{ order.product.unit }} · {{ completion.consumed_value|floatformat:6 }} BOB</h3><p>Nuevo lote {{ receive_form.cleaned_data.lot_code }} en {{ receive_form.cleaned_data.location.code }}.</p><p>Se registrará una entrada, se liberarán las reservas no entregadas y se cerrará la OT en una transacción.</p></div>{% endif %}
+{% include 'inventory/_form_fields.html' with form=receive_form %}
+<div class="form-actions">{% if preview and action == 'receive' %}<button class="button primary" name="confirm" value="yes">Confirmar recepción y cierre</button><button class="button secondary" formnovalidate>Actualizar revisión</button>{% else %}<button class="button primary">Revisar recepción y cierre</button>{% endif %}</div>
+</form>
+<form method="post" class="surface form-surface completion-action-return" data-dirty-guard data-operation-form>
+{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}"><input type="hidden" name="action" value="return"><h2>Devolver para corregir</h2><p class="muted">Si detecta faltantes o defectos físicos, devuelva la declaración para corregirla antes de recibir.</p>
+{% if return_form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ return_form.non_field_errors }}</div>{% endif %}
+{% if preview and action == 'return' %}<div class="confirmation"><p>La OT volverá a ejecución sin ingresar producto. Motivo: {{ return_form.cleaned_data.reason }}</p></div>{% endif %}
+{% include 'inventory/_form_fields.html' with form=return_form %}
+<div class="form-actions">{% if preview and action == 'return' %}<button class="button secondary" name="confirm" value="yes">Confirmar devolución al supervisor</button>{% else %}<button class="button secondary">Revisar devolución al supervisor</button>{% endif %}</div>
+</form></div>
+{% endif %}
+{% endblock %}

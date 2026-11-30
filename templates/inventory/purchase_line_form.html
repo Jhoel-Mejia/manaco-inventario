@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block title %}Agregar línea · {{ order.number }}{% endblock %}{% block section %}Compras{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">← Volver a la OC {{ order.number }}</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">OC {{ order.number }} · {{ order.supplier.name }}</p>
+    <h1>Agregar línea</h1>
+    <p class="muted">Solo se agregan líneas mientras la OC está en borrador.</p>
+  </div>
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {{ form.as_p }}
+  <div class="form-actions">
+    <button class="button primary">Agregar línea</button>
+    <a class="text-link" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

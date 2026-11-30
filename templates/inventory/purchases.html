@@ -1,0 +1,93 @@
+{% extends 'base.html' %}{% block title %}Compras{% endblock %}{% block section %}Compras{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ABASTECIMIENTO</p>
+    <h1>Compras</h1>
+    <p class="muted">Órdenes de compra y recepciones de {{ warehouse.name }}.</p>
+  </div>
+  {% if can_catalog %}
+    <div class="section-links">
+      <a class="button primary" href="{% url 'purchase_new' %}?warehouse={{ warehouse.id }}">＋ Nueva OC</a>
+      <a class="text-link" href="{% url 'supplier_list' %}?warehouse={{ warehouse.id }}">Proveedores ↗</a>
+    </div>
+  {% endif %}
+</div>
+{% include 'inventory/_warehouse_switch.html' %}
+<section class="surface">
+  <div class="section-head">
+    <div>
+      <h2>Órdenes de compra</h2>
+      <p class="muted small">{% if page.paginator.count == 1 %}1 orden{% else %}{{ page.paginator.count }} órdenes{% endif %} · {{ supplier_count }} proveedor{{ supplier_count|pluralize:"es" }} activo{{ supplier_count|pluralize }} · El stock se mueve solo al recibir.</p>
+    </div>
+  </div>
+  <form class="search-row" method="get" role="search">
+    <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+    <label class="sr-only" for="purchase-status">Filtrar por estado</label>
+    <select id="purchase-status" name="status">
+      <option value="">Todos los estados</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="button secondary">Filtrar</button>
+    {% if status %}<a class="text-link" href="?warehouse={{ warehouse.id }}">Limpiar</a>{% endif %}
+  </form>
+  {% if page.paginator.count %}
+    <div class="table-scroll purchase-table" tabindex="0" aria-label="Órdenes de compra; desplace horizontalmente para ver todas las columnas">
+      <table>
+        <caption class="sr-only">Órdenes de compra de {{ warehouse.name }}</caption>
+        <thead><tr><th>Número</th><th>Proveedor</th><th>Estado</th><th>Fecha prevista</th><th class="numeric">Líneas</th><th>Pendientes</th><th class="numeric">Total BOB</th><th>Acción</th></tr></thead>
+        <tbody>
+          {% for order in page %}
+            <tr>
+              <td><a class="product-name" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">{{ order.number }}</a><small>Creada {{ order.created_at|date:'d/m/Y H:i' }}</small></td>
+              <td>{{ order.supplier.name }}<small>{{ order.supplier.code }}</small></td>
+              <td>
+                {% if order.status == 'APROBADA' %}<span class="status">Aprobada</span>
+                {% elif order.status == 'RECIBIDA_PARCIAL' %}<span class="status warn">Recibida parcial</span>
+                {% elif order.status == 'CANCELADA' %}<span class="status danger">Cancelada</span>
+                {% elif order.status == 'CERRADA' %}<span class="status neutral">Cerrada</span>
+                {% else %}<span class="status neutral">Borrador</span>{% endif %}
+              </td>
+              <td>{{ order.expected_on|date:'d/m/Y'|default:'Sin fecha' }}</td>
+              <td class="numeric">{{ order.lines.all|length }}</td>
+              <td>{{ order.pending_lines }} línea{{ order.pending_lines|pluralize }}</td>
+              <td class="numeric">{{ order.total_value|floatformat:2 }}</td>
+              <td><a class="text-link" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">Ver / recibir ↗</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="mobile-purchase-list" aria-label="Órdenes de compra en pantalla estrecha">
+      {% for order in page %}
+        <article>
+          <div class="mobile-purchase-head">
+            <a class="product-name" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">{{ order.number }}</a>
+            {% if order.status == 'APROBADA' %}<span class="status">Aprobada</span>
+            {% elif order.status == 'RECIBIDA_PARCIAL' %}<span class="status warn">Parcial</span>
+            {% elif order.status == 'CANCELADA' %}<span class="status danger">Cancelada</span>
+            {% elif order.status == 'CERRADA' %}<span class="status neutral">Cerrada</span>
+            {% else %}<span class="status neutral">Borrador</span>{% endif %}
+          </div>
+          <small>{{ order.supplier.name }} · {{ order.expected_on|date:'d/m/Y'|default:'Sin fecha' }}</small>
+          <dl class="mobile-quantities">
+            <div><dt>Líneas</dt><dd>{{ order.lines.all|length }}</dd></div>
+            <div><dt>Pendientes</dt><dd>{{ order.pending_lines }}</dd></div>
+            <div><dt>Total BOB</dt><dd>{{ order.total_value|floatformat:2 }}</dd></div>
+          </dl>
+          <a class="text-link" href="{% url 'purchase_detail' order.pk %}?warehouse={{ warehouse.id }}">Ver / recibir ↗</a>
+        </article>
+      {% endfor %}
+    </div>
+    <div class="table-footer"><span>Los totales son estimados de la OC; la valoración real se registra al recibir.</span><span>Página {{ page.number }} / {{ page.paginator.num_pages }}</span></div>
+  {% else %}
+    <div class="empty">
+      <h3>No hay órdenes de compra para esta consulta</h3>
+      {% if can_catalog %}<p>Crea la primera OC, agrega líneas y apruébala para que el bodeguero pueda recibirla.</p>
+      {% else %}<p>Cuando jefatura apruebe una OC de este almacén, aparecerá aquí para recibirla.</p>{% endif %}
+      {% if can_catalog %}<a class="button secondary" href="{% url 'purchase_new' %}?warehouse={{ warehouse.id }}">Crear OC</a>{% endif %}
+    </div>
+  {% endif %}
+</section>
+<div class="context-note"><span aria-hidden="true">ⓘ</span><p><strong>La OC no mueve stock.</strong> La entrada, el Kardex y el pendiente se confirman juntos al recibir. Una sobrerrecepción se rechaza.</p></div>
+{% endblock %}
