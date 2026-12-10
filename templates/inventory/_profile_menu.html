@@ -1,0 +1,14 @@
+<details class="profile-menu">
+  <summary class="profile-trigger">
+    <span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span>
+    <span class="profile-identity">
+      <strong>{{ request.user.username }}</strong>
+      <small>{{ role }}</small>
+    </span>
+    <span class="profile-chevron" aria-hidden="true"></span>
+  </summary>
+  <form class="profile-actions" action="{% url 'logout' %}" method="post" data-no-preprobe>
+    {% csrf_token %}
+    <button type="submit" class="signout">Cerrar sesión</button>
+  </form>
+</details>

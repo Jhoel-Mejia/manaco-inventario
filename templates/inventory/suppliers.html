@@ -5,7 +5,6 @@
   <div>
     <p class="eyebrow">DATOS MAESTROS · COMPRAS</p>
     <h1>Proveedores</h1>
-    <p class="muted">Datos de demostración; no se contacta a ningún proveedor real.</p>
   </div>
 </div>
 <div class="catalog-forms">
@@ -22,7 +21,7 @@
     {% if suppliers %}
       <div class="table-scroll" tabindex="0" aria-label="Proveedores registrados">
         <table>
-          <thead><tr><th>Código</th><th>Proveedor</th><th class="numeric">Plazo</th><th>Estado</th><th>Contacto</th></tr></thead>
+          <thead><tr><th>Código</th><th>Proveedor</th><th class="numeric">Plazo</th><th>Estado</th><th>Contacto</th><th>Acción</th></tr></thead>
           <tbody>
             {% for supplier in suppliers %}
               <tr>
@@ -31,6 +30,7 @@
                 <td class="numeric">{{ supplier.lead_time_days }} días</td>
                 <td>{% if supplier.active %}<span class="status">Activo</span>{% else %}<span class="status neutral">Inactivo</span>{% endif %}</td>
                 <td>{{ supplier.contact|default:'—' }}</td>
+                <td><a class="text-link" href="{% url 'supplier_edit' supplier.pk %}?warehouse={{ warehouse.id }}">Editar</a></td>
               </tr>
             {% endfor %}
           </tbody>

@@ -195,8 +195,8 @@ wheels = [
 ]
 
 [[package]]
-name = "inventario-academico"
-version = "0.1.0"
+name = "manaco-inventario"
+version = "0.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "django" },

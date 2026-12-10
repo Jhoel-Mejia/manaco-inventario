@@ -197,8 +197,8 @@ small {
   align-items:center;
   gap:9px;
   padding:17px 3px 0;
-  border-top:1px solid var(--line);
-  font-size:11px
+  font-size:11px;
+  border-top:1px solid var(--line)
 }
 .account small {
   font-size:10px
@@ -206,9 +206,44 @@ small {
 .account>span:nth-child(2) {
   flex:1
 }
+.account.profile-account {
+  padding:12px 0 0
+}
+.profile-menu {
+  width:100%;
+  position:relative
+}
+.profile-trigger {
+  display:grid;
+  grid-template-columns:32px minmax(0,1fr) 12px;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  padding:8px;
+  border-radius:var(--radius);
+  cursor:pointer;
+  list-style:none;
+  -webkit-tap-highlight-color:transparent
+}
+.profile-trigger::-webkit-details-marker {
+  display:none
+}
+.profile-trigger:hover,.profile-menu[open] .profile-trigger {
+  background:var(--green-soft)
+}
+.profile-identity {
+  min-width:0;
+  font-size:13px;
+  line-height:1.3;
+  overflow-wrap:anywhere
+}
+.profile-trigger small {
+  margin-top:2px;
+  font-size:11px
+}
 .avatar {
-  width:31px;
-  height:31px;
+  width:32px;
+  height:32px;
   display:grid;
   place-items:center;
   border-radius:100%;
@@ -216,13 +251,48 @@ small {
   color:#52604f;
   font-weight:600
 }
+.profile-chevron {
+  width:8px;
+  height:8px;
+  margin-top:-4px;
+  border-right:2px solid var(--muted);
+  border-bottom:2px solid var(--muted);
+  transform:rotate(45deg)
+}
+.profile-menu[open] .profile-chevron {
+  margin-top:4px;
+  transform:rotate(-135deg)
+}
+.profile-actions {
+  position:absolute;
+  z-index:5;
+  inset-inline:0;
+  bottom:calc(100% + 6px);
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  background:var(--surface)
+}
 .signout {
+  min-width:44px;
+  min-height:44px;
+  padding:0 10px;
   border:0;
   background:transparent;
   color:var(--muted);
-  font-size:21px;
-  min-width:34px;
-  min-height:44px
+  font-size:13px;
+  white-space:nowrap
+}
+.profile-actions .signout {
+  display:block;
+  width:100%;
+  padding:8px 12px;
+  border-radius:var(--radius);
+  color:var(--ink);
+  text-align:start
+}
+.profile-actions .signout:hover {
+  background:var(--green-soft)
 }
 .workspace {
   min-width:0
@@ -758,6 +828,12 @@ dd {
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:24px
 }
+.account-forms {
+  align-items:start
+}
+.account-section {
+  margin-top:24px
+}
 .catalog-shared {
   margin-bottom:32px
 }
@@ -882,6 +958,9 @@ dd {
 }
 .login-card input {
   margin-bottom:20px
+}
+.activation-signout {
+  margin-top:12px
 }
 .full {
   width:100%
@@ -1155,13 +1234,6 @@ dd {
   }
 }
 @media(max-width:760px) {
-  .mobile-account {
-    display:block
-  }
-  .mobile-account .signout {
-    font-size:11px;
-    min-height:32px
-  }
   .topbar {
     padding-top:5px;
     padding-bottom:5px
@@ -1270,7 +1342,6 @@ button,a,input,select,textarea {
 
 
 .topbar,.topbar-context { flex-wrap:wrap; gap:10px; }
-.account .signout,.mobile-account .signout { min-width:44px; min-height:44px; padding:0 10px; font-size:13px; white-space:nowrap; }
 .mobile-logout-form { margin:0; display:inline-flex; }
 .export-note { margin-top:8px; font-size:.85rem; }
 .sync-status { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; font-size:.8125rem; border:1px solid var(--line); border-radius:var(--radius); }
@@ -1280,10 +1351,15 @@ button,a,input,select,textarea {
 .notice-offline[hidden] { display:none; }
 .completion-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:16px; }
 .completion-action-return { border:1px solid var(--line); background:var(--surface-alt,#efefea); }
+.inline-action-form { display:inline; margin:0; }
+.inline-action-form button.text-link { background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+.catalog-shared > .surface { margin-top:18px; }
 @media(max-width:760px) {
  .topbar-context { flex-wrap:wrap; width:100%; justify-content:space-between; gap:8px; }
- .mobile-account { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; flex-wrap:nowrap; }
+ .mobile-account { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; }
  .mobile-user { display:flex; flex-direction:column; font-size:.8125rem; line-height:1.2; min-width:0; }
+ .mobile-account.profile-account { display:block; }
+ .mobile-account .profile-actions { top:calc(100% + 6px); bottom:auto; }
  .warehouse-badge { max-width:none; min-width:0; flex:1; flex-wrap:wrap; }
  .warehouse-badge span,.warehouse-badge small { display:block; }
  .warehouse-badge strong { white-space:normal; overflow:visible; }

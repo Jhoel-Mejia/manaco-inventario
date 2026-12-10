@@ -1,5 +1,6 @@
 """Operaciones locales explícitas. Nunca borra una base ni un volumen."""
 import argparse
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -14,11 +15,28 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / ".runtime"
 IMAGE = "container-registry.oracle.com/database/free@sha256:770ca58ab319d8cfde610b0db25c06899ce0af9591c4addfa10d2cb8f0318e65"
 CONTAINER = "manaco-oracle-i1"
+ACCOUNT_OBJECTS = ("INV_ACCOUNT_ACTIVATION", "INV_ACCOUNT_EVENT", "PKG_CUENTAS")
+
+@dataclass(frozen=True)
+class LocalDatabase:
+    container: str
+    volume: str
+    port: int
+    settings_file: str
+
+    @property
+    def dsn(self):
+        return f"127.0.0.1:{self.port}/FREEPDB1"
 
 
-def config():
+STANDARD = LocalDatabase(CONTAINER, "manaco-oracle-i1-data", 15210, "local.json")
+PRESENTATION = LocalDatabase("manaco-oracle-presentacion", "manaco-oracle-presentacion-data",
+                             15211, "presentacion.json")
+
+
+def config(target=STANDARD):
     RUNTIME.mkdir(exist_ok=True, mode=0o700)
-    file = RUNTIME / "local.json"
+    file = RUNTIME / target.settings_file
     if not file.exists():
         data = {key: "Ma9" + secrets.token_hex(18) for key in ["admin", "owner", "app", "test", "demo"]}
         data["secret_key"] = secrets.token_hex(40)
@@ -27,37 +45,39 @@ def config():
     return json.loads(file.read_text())
 
 
-def environment(role="app"):
-    cfg = config()
+def environment(role="app", target=STANDARD):
+    cfg = config(target)
     return {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings", "DJANGO_SECRET_KEY": cfg["secret_key"], "DJANGO_DEBUG": "true",
-            "ORACLE_DSN": "127.0.0.1:15210/FREEPDB1", "ORACLE_USER": "MANACO_" + role.upper(),
+            "ORACLE_DSN": target.dsn, "ORACLE_USER": "MANACO_" + role.upper(),
             "ORACLE_PASSWORD": cfg[role], "ORACLE_TEST_PASSWORD": cfg["test"]}
 
 
-def manage(*args, role="app"):
-    return subprocess.run([sys.executable, str(ROOT / "manage.py"), *args], env=environment(role), cwd=ROOT, check=True)
+def manage(*args, role="app", target=STANDARD, env_extra=None):
+    env = {**environment(role, target), **(env_extra or {})}
+    return subprocess.run([sys.executable, str(ROOT / "manage.py"), *args], env=env, cwd=ROOT, check=True)
 
 
-def db_start():
-    cfg = config()
-    if subprocess.run(["podman", "container", "exists", CONTAINER]).returncode == 0:
-        subprocess.run(["podman", "start", CONTAINER], check=True)
-        return
-    secret = "manaco-oracle-i1-pwd"
+def db_start(target=STANDARD):
+    cfg = config(target)
+    if subprocess.run(["podman", "container", "exists", target.container]).returncode == 0:
+        subprocess.run(["podman", "start", target.container], check=True)
+        return False
+    secret = f"{target.container}-pwd"
     if subprocess.run(["podman", "secret", "exists", secret]).returncode != 0:
         subprocess.run(["podman", "secret", "create", secret, "-"], input=cfg["admin"].encode(), check=True,
                        stdout=subprocess.DEVNULL)
-    subprocess.run(["podman", "run", "-d", "--name", CONTAINER, "--cpus=2", "--memory=2300m",
-                    "--shm-size=1g", "-p", "127.0.0.1:15210:1521",
+    subprocess.run(["podman", "run", "-d", "--name", target.container, "--cpus=2", "--memory=2300m",
+                    "--shm-size=1g", "-p", f"127.0.0.1:{target.port}:1521",
                     "--secret", secret + ",target=oracle_pwd,uid=54321",
                     "-e", "ORACLE_CHARACTERSET=AL32UTF8",
-                    "-v", "manaco-oracle-i1-data:/opt/oracle/oradata", IMAGE], check=True)
+                    "-v", f"{target.volume}:/opt/oracle/oradata", IMAGE], check=True)
+    return True
 
 
-def bootstrap():
+def bootstrap(target=STANDARD):
     import oracledb
-    cfg = config()
-    with oracledb.connect(user="system", password=cfg["admin"], dsn="127.0.0.1:15210/FREEPDB1") as db:
+    cfg = config(target)
+    with oracledb.connect(user="system", password=cfg["admin"], dsn=target.dsn) as db:
         with db.cursor() as cur:
             cur.execute("SELECT COUNT(*) FROM dba_tablespaces WHERE tablespace_name='MANACO_DATA'")
             if not cur.fetchone()[0]:
@@ -71,15 +91,15 @@ def bootstrap():
                 cur.execute(f"GRANT CREATE SESSION TO {name}")
                 if role != "app":
                     cur.execute(f"GRANT CREATE TABLE, CREATE SEQUENCE, CREATE PROCEDURE, CREATE TRIGGER, CREATE VIEW TO {name}")
-    manage("migrate", "--noinput", role="owner")
+    manage("migrate", "--noinput", role="owner", target=target)
     # Sinónimos y permisos se limitan a los objetos de este proyecto.
-    with oracledb.connect(user="system", password=cfg["admin"], dsn="127.0.0.1:15210/FREEPDB1") as db:
+    with oracledb.connect(user="system", password=cfg["admin"], dsn=target.dsn) as db:
         with db.cursor() as cur:
             cur.execute("select table_name from all_tables where owner='MANACO_OWNER'")
             for (name,) in cur.fetchall():
                 cur.execute(f"GRANT SELECT ON MANACO_OWNER.{name} TO MANACO_APP")
                 cur.execute(f"CREATE OR REPLACE SYNONYM MANACO_APP.{name} FOR MANACO_OWNER.{name}")
-            for package in ["PKG_ACCESO", "PKG_INVENTARIO"]:
+            for package in ["PKG_ACCESO", "PKG_INVENTARIO", "PKG_CUENTAS"]:
                 cur.execute(f"GRANT EXECUTE ON MANACO_OWNER.{package} TO MANACO_APP")
                 cur.execute(f"CREATE OR REPLACE SYNONYM MANACO_APP.{package} FOR MANACO_OWNER.{package}")
             cur.execute("GRANT INSERT, UPDATE, DELETE ON MANACO_OWNER.DJANGO_SESSION TO MANACO_APP")
@@ -98,25 +118,48 @@ def bootstrap():
             cur.execute("GRANT INSERT ON MANACO_OWNER.INV_PURCHASE_LINE TO MANACO_APP")
             cur.execute("GRANT UPDATE (RECEIVED_QUANTITY) ON MANACO_OWNER.INV_PURCHASE_LINE TO MANACO_APP")
             cur.execute("GRANT UPDATE (PURCHASE_LINE_ID) ON MANACO_OWNER.INV_MOVEMENT TO MANACO_APP")
-            # Reaplicación idempotente de permisos mínimos de metadatos BOM/OT.
-            source = ROOT / "sql" / "0007_production_permissions.sql"
-            for statement in source.read_text().replace("MANACO_SCHEMA", "MANACO_OWNER").split(";"):
-                if statement.strip():
-                    cur.execute(statement.strip())
-    manage("seed_demo", role="owner")
-    print("Preparación terminada. Credenciales locales en .runtime/local.json (campo demo).")
+            # Reaplicación idempotente de permisos mínimos de metadatos y mantenimiento.
+            for sql_file in ["0007_production_permissions.sql", "0009_core_permissions.sql"]:
+                source = ROOT / "sql" / sql_file
+                for statement in source.read_text().replace("MANACO_SCHEMA", "MANACO_OWNER").split(";"):
+                    if statement.strip():
+                        cur.execute(statement.strip())
+    if target == PRESENTATION:
+        manage("seed_presentation", role="owner", target=target,
+               env_extra={"MANACO_PRESENTATION_PASSWORD": cfg["demo"]})
+    else:
+        manage("seed_demo", role="owner")
+    print(f"Preparación terminada. Credenciales locales en .runtime/{target.settings_file} (campo demo).")
 
 
-def db_wait():
+def upgrade_accounts():
     import oracledb
-    cfg = config()
+
+    manage("migrate", "inventory", "--noinput", role="owner")
+    with oracledb.connect(user="system", password=config()["admin"], dsn="127.0.0.1:15210/FREEPDB1") as db:
+        with db.cursor() as cursor:
+            for name in ACCOUNT_OBJECTS:
+                cursor.execute(f"CREATE OR REPLACE SYNONYM MANACO_APP.{name} FOR MANACO_OWNER.{name}")
+    print("Gestión de cuentas instalada en el esquema operativo.")
+
+
+def run_tests(target=STANDARD):
+    manage("migrate", "--noinput", role="test", target=target)
+    manage("flush", "--noinput", role="test", target=target)
+    manage("test", "inventory.tests", "--keepdb", "--noinput", role="owner", target=target,
+           env_extra={"MANACO_TEST_SETTINGS_FILE": target.settings_file})
+
+
+def db_wait(target=STANDARD, *, first_start=False):
+    import oracledb
+    cfg = config(target)
     interval = 5
-    attempts = 60  # 5 minutos
-    print(f"Esperando a Oracle en 127.0.0.1:15210 (hasta {attempts * interval // 60} minutos)...", flush=True)
+    attempts = 120 if first_start else 60
+    print(f"Esperando a Oracle en 127.0.0.1:{target.port} (hasta {attempts * interval // 60} minutos)...", flush=True)
     for attempt in range(1, attempts + 1):
         try:
             with oracledb.connect(user="system", password=cfg["admin"],
-                    dsn="127.0.0.1:15210/FREEPDB1", tcp_connect_timeout=3, retry_count=0) as db:
+                    dsn=target.dsn, tcp_connect_timeout=3, retry_count=0) as db:
                 with db.cursor() as cur:
                     cur.execute("SELECT 1 FROM DUAL")
                     cur.fetchone()
@@ -125,20 +168,20 @@ def db_wait():
         except oracledb.Error as exc:
             detail = str(exc)
             if "ORA-01017" in detail:
-                status = subprocess.run(["podman", "inspect", CONTAINER, "--format", "{{.State.Health.Status}}"], capture_output=True, text=True)
-                if status.stdout.strip() == "healthy":
+                status = subprocess.run(["podman", "inspect", target.container, "--format", "{{.State.Health.Status}}"], capture_output=True, text=True)
+                if status.stdout.strip() == "healthy" and not first_start:
                     raise SystemExit("Oracle respondió, pero la credencial local no coincide. No se modificó la base.") from None
                 message = "Oracle responde pero rechaza la credencial; puede seguir arrancando"
             elif "DPY-6001" in detail or "ORA-12514" in detail:
                 message = "Oracle aún arrancando: el servicio FREEPDB1 todavía no está registrado"
             elif "DPY-6005" in detail or "DPY-6000" in detail:
-                message = "Oracle aún no acepta conexiones en 127.0.0.1:15210"
+                message = f"Oracle aún no acepta conexiones en 127.0.0.1:{target.port}"
             else:
                 message = "Oracle aún no disponible: " + detail.splitlines()[0]
             print(f"  intento {attempt}/{attempts}: {message}", flush=True)
             if attempt < attempts:
                 time.sleep(interval)
-    raise SystemExit("Oracle aún no está disponible después de cinco minutos. Revise el estado del contenedor.")
+    raise SystemExit("Oracle aún no está disponible. Revise el estado del contenedor.")
 
 
 def get_local_ips():
@@ -266,8 +309,50 @@ def serve_defense(host=None, port=8000):
 
 
 def main():
+    if sys.argv[1:2] == ["presentacion"]:
+        options = argparse.ArgumentParser(prog="local.py presentacion")
+        options.add_argument("operation", choices=("iniciar", "preparar", "ejecutar", "pruebas", "carga-test", "detener"))
+        options.add_argument("--puerto", type=int, default=8000)
+        options.add_argument("--host", default="127.0.0.1")
+        args = options.parse_args(sys.argv[2:])
+        if args.operation == "iniciar":
+            created = db_start(PRESENTATION)
+            db_wait(PRESENTATION, first_start=created)
+        elif args.operation == "preparar":
+            bootstrap(PRESENTATION)
+        elif args.operation == "ejecutar":
+            host = args.host
+            command = ["runserver", f"{host}:{args.puerto}", "--noreload"]
+            env_extra = None
+            if host != "127.0.0.1":
+                import ipaddress
+                try:
+                    address = ipaddress.IPv4Address(host)
+                except ipaddress.AddressValueError:
+                    options.error("--host debe ser una dirección IPv4 privada.")
+                if not address.is_private or address.is_loopback or address.is_unspecified or address.is_link_local:
+                    options.error("--host debe ser una dirección IPv4 privada de esta PC.")
+                env_extra = {"DJANGO_DEBUG": "false", "DJANGO_ALLOWED_HOSTS": host,
+                             "DJANGO_CSRF_ORIGINS": f"http://{host}:{args.puerto}"}
+                command.append("--insecure")
+            manage(*command, target=PRESENTATION, env_extra=env_extra)
+        elif args.operation == "pruebas":
+            run_tests(PRESENTATION)
+        elif args.operation == "carga-test":
+            manage("seed_presentation", role="test", env_extra={"MANACO_PRESENTATION_PASSWORD": config()["demo"]})
+        else:
+            subprocess.run(["podman", "stop", "--time", "-1", PRESENTATION.container], check=True)
+        return
+    if sys.argv[1:2] == ["cuentas-tecnico"]:
+        technical = argparse.ArgumentParser(prog="local.py cuentas-tecnico")
+        technical.add_argument("--entorno", required=True, choices=("owner", "test"))
+        technical.add_argument("--presentacion", action="store_true")
+        options, command = technical.parse_known_args(sys.argv[2:])
+        manage("cuentas_tecnico", *command, role=options.entorno,
+               target=PRESENTATION if options.presentacion else STANDARD)
+        return
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["db-start", "db-stop", "db-wait", "setup", "serve", "serve-lan", "serve-defense", "check", "test", "demo-data"])
+    parser.add_argument("action", choices=["db-start", "db-stop", "db-wait", "setup", "serve", "serve-lan", "serve-defense", "check", "test", "demo-data", "upgrade-accounts"])
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args()
     if args.action == "db-start": db_start()
@@ -275,12 +360,11 @@ def main():
     # Espera el cierre normal de Oracle; nunca escalar a SIGKILL por tiempo.
     elif args.action == "db-stop": subprocess.run(["podman", "stop", "--time", "-1", CONTAINER], check=True)
     elif args.action == "setup": bootstrap()
+    elif args.action == "upgrade-accounts": upgrade_accounts()
     elif args.action == "demo-data": manage("seed_practice", role="owner")
     elif args.action == "check": manage("check")
     elif args.action == "test":
-        manage("migrate", "--noinput", role="test")
-        manage("flush", "--noinput", role="test")
-        manage("test", "inventory.tests", "--keepdb", "--noinput", role="owner")
+        run_tests()
     elif args.action == "serve": manage("runserver", "127.0.0.1:8000", "--noreload")
     elif args.action == "serve-defense":
         serve_defense(host=args.host if args.host != "127.0.0.1" else None)

@@ -7,12 +7,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .models import Balance, Transfer
+from .models import Balance, Transfer, TransferDiscrepancy
 from .services import InventoryError
 from .transfer_forms import (TransferForm, TransferReserveForm, TransferCancelForm,
-                             TransferDispatchForm, TransferReceiveForm, TransferDifferenceForm)
+                             TransferDispatchForm, TransferReceiveForm, TransferDifferenceForm,
+                             TransferResolveForm)
 from .transfers import (create_transfer, reserve_transfer, cancel_transfer, dispatch_transfer,
-                        receive_transfer, report_discrepancy)
+                        receive_transfer, report_discrepancy, resolve_discrepancy)
 from .views import context
 
 
@@ -21,7 +22,7 @@ def _transfer(request, pk):
     if not ctx["can_transfer"]:
         raise PermissionDenied
     transfer = get_object_or_404(Transfer.objects.select_related(
-        "source", "destination", "lot__product", "location", "created_by", "discrepancy"),
+        "source", "destination", "lot__product", "location", "created_by"),
         Q(source=ctx["warehouse"]) | Q(destination=ctx["warehouse"]), pk=pk)
     return ctx, transfer
 
@@ -72,14 +73,64 @@ def transfer_detail(request, pk):
     operator = ctx["can_operate_transfer"]
     pending = transfer.status in (Transfer.Status.PENDING, Transfer.Status.RESERVED)
     balance = Balance.objects.filter(lot=transfer.lot, location=transfer.location).select_related("lot").first() if origin else None
+    discrepancies = list(transfer.discrepancies.select_related("created_by", "resolved_by", "movement"))
+    pending_discrepancy = next((item for item in discrepancies if item.status == TransferDiscrepancy.Status.PENDING), None)
     ctx.update({"transfer": transfer, "balance": balance,
+        "discrepancies": discrepancies, "pending_discrepancy": pending_discrepancy,
         "can_reserve_transfer": origin and operator and transfer.status == Transfer.Status.PENDING,
         "can_dispatch_transfer": origin and operator and transfer.status == Transfer.Status.RESERVED,
         "can_cancel_transfer": origin and pending,
         "can_receive_transfer": not origin and operator and transfer.status == Transfer.Status.IN_TRANSIT,
-        "can_report_difference": not origin and operator and transfer.status in (Transfer.Status.IN_TRANSIT, Transfer.Status.RECEIVED),
+        "can_report_difference": not origin and operator and pending_discrepancy is None and transfer.status in (
+            Transfer.Status.IN_TRANSIT, Transfer.Status.RECEIVED, Transfer.Status.CLOSED_DIFF),
+        "can_resolve_difference": not origin and ctx["can_catalog"]
+            and transfer.status == Transfer.Status.DIFFERENCE and pending_discrepancy is not None,
         "movements": transfer.movements.select_related("location__warehouse", "user").order_by("happened_at", "id")})
     return render(request, "inventory/transfer_detail.html", ctx)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def transfer_resolve(request, pk, discrepancy_id):
+    ctx, transfer = _transfer(request, pk)
+    if ctx["warehouse"].id != transfer.destination_id or not ctx["can_catalog"]:
+        raise PermissionDenied
+    discrepancy = get_object_or_404(
+        TransferDiscrepancy.objects.select_related("created_by", "resolved_by", "movement"),
+        pk=discrepancy_id, transfer=transfer,
+    )
+    if transfer.status != Transfer.Status.DIFFERENCE or discrepancy.status != TransferDiscrepancy.Status.PENDING:
+        messages.error(request, "Esta acta ya fue resuelta o la GTI no tiene una diferencia pendiente.")
+        return redirect(reverse("transfer_detail", args=[transfer.pk]) + f"?warehouse={ctx['warehouse'].id}")
+    form = TransferResolveForm(request.POST if request.method == "POST" else None,
+                               discrepancy=discrepancy, warehouse=ctx["warehouse"])
+    preview = False
+    if request.method == "POST" and form.is_valid():
+        if request.POST.get("confirm") == "yes":
+            data = form.cleaned_data
+            location = data.get("location")
+            try:
+                resolved = resolve_discrepancy(
+                    key=data["key"], user_id=request.user.id, warehouse_id=ctx["warehouse"].id,
+                    discrepancy_id=discrepancy.pk, decision=data["decision"],
+                    location_id=location.pk if location else None,
+                    document=data["document"], reason=data["reason"],
+                )
+            except InventoryError as exc:
+                form.add_error(None, str(exc))
+            else:
+                messages.success(request, f"Resolución registrada para {transfer.number}: {resolved.get_resolution_display()}.")
+                if resolved.movement_id:
+                    return redirect("receipt", pk=resolved.movement_id)
+                return redirect(reverse("transfer_detail", args=[transfer.pk]) + f"?warehouse={ctx['warehouse'].id}")
+        else:
+            preview = True
+    decision_labels = dict(form.fields["decision"].choices)
+    ctx.update({
+        "transfer": transfer, "discrepancy": discrepancy, "form": form, "preview": preview,
+        "preview_decision_label": decision_labels.get(form.cleaned_data.get("decision"), "") if preview else "",
+    })
+    return render(request, "inventory/transfer_resolve.html", ctx)
 
 
 ACTIONS = {

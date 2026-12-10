@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block title %}Editar producto · {{ product.sku }}{% endblock %}{% block section %}Configuración{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}#productos">← Volver al catálogo</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">CATÁLOGO COMPARTIDO · PRODUCTO</p>
+    <h1>Editar {{ product.sku }}</h1>
+    <p class="muted">Unidad: {{ product.unit }} · Paso: {{ product.quantity_step|floatformat:'-4' }}. SKU, unidad y paso son inmutables para conservar el Kardex y las políticas.</p>
+  </div>
+  {% if product.active %}<span class="status">Activo</span>{% else %}<span class="status neutral">Inactivo</span>{% endif %}
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions">
+    <button class="button primary">Guardar cambios</button>
+    <a class="text-link" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}#productos">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% if page.has_other_pages %}
+<nav class="form-actions table-footer" aria-label="Páginas de {{ key }}">
+  {% if page.has_previous %}<a class="button secondary" href="?warehouse={{ warehouse.pk }}&amp;{{ key }}={{ page.previous_page_number }}{% if sku %}&amp;sku={{ sku|urlencode }}{% endif %}{% if code %}&amp;lote={{ code|urlencode }}{% endif %}#{{ key }}">Anterior</a>{% endif %}
+  <span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="button secondary" href="?warehouse={{ warehouse.pk }}&amp;{{ key }}={{ page.next_page_number }}{% if sku %}&amp;sku={{ sku|urlencode }}{% endif %}{% if code %}&amp;lote={{ code|urlencode }}{% endif %}#{{ key }}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}

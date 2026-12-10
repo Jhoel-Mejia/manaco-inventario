@@ -11,7 +11,7 @@
 <div><dt>Documento de producción</dt><dd>{{ completion.document }}</dd></div>
 {% if completion.reason %}<div><dt>Justificación de diferencias</dt><dd>{{ completion.reason }}</dd></div>{% endif %}
 {% if completion.reviewed_by %}<div><dt>Revisó bodega</dt><dd>{{ completion.reviewed_by.username }} · {{ completion.reviewed_at|date:'d/m/Y H:i:s' }} · {{ completion.review_reason }}</dd></div>{% endif %}
-</dl><p class="help">Política de demostración: merma separada, sin costos laborales/fabriles supuestos. El material ya entregado no se descuenta de nuevo.</p>
+</dl><p class="help">La merma se valora por separado. El costo del terminado incorpora el material consumido. El material ya entregado no se descuenta de nuevo.</p>
 {% if completion.movement %}<p>Lote fabricado: <strong>{{ completion.movement.lot.code }}</strong> · {{ completion.movement.location.code }}</p><a class="button primary" href="{% url 'receipt' completion.movement_id %}">Ver ingreso y Kardex ↗</a>{% elif completion.status == 'DEVUELTA' %}<p class="help">Sin ingreso de stock. El supervisor puede corregir materiales y preparar una nueva declaración desde la OT.</p>{% else %}<p class="help">Materiales congelados; sin ingreso de stock hasta recepción conforme de bodega.</p>{% endif %}
 </section>
 <section class="surface"><div class="section-head"><div><h2>Balance confirmado por entrega</h2><p class="muted small">Entregado = devolución útil + merma aprobada + consumo declarado. Cada línea conserva su propia unidad.</p></div></div>

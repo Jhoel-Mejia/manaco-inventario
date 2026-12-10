@@ -1,0 +1,100 @@
+{% extends 'base.html' %}{% block title %}Calidad del lote · {{ lot.code }}{% endblock %}{% block section %}Configuración{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}#lotes">← Volver al catálogo</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">GESTIÓN DE CALIDAD · LOTE</p>
+    <h1>Lote {{ lot.code }}</h1>
+    <p class="muted">{{ lot.product.sku }} · {{ lot.product.name }} ({{ lot.product.unit }}){% if lot.expires_on %} · Vence {{ lot.expires_on|date:'d/m/Y' }}{% endif %}</p>
+  </div>
+  <span class="status {% if lot.quality == 'RECHAZADO' %}danger{% elif lot.quality == 'CUARENTENA' %}warn{% else %}neutral{% endif %}">{{ lot.get_quality_display }}</span>
+</div>
+
+<section class="surface">
+  <div class="section-head">
+    <div>
+      <h2>Saldos y reservas actuales del lote</h2>
+      <p class="muted small">El lote es compartido entre almacenes. Cambiar la calidad no mueve stock físico, pero afecta la disponibilidad global.</p>
+    </div>
+  </div>
+  {% if balances %}
+    <div class="table-scroll" tabindex="0" aria-label="Saldos del lote por almacén y ubicación">
+      <table>
+        <thead><tr><th>Almacén</th><th>Ubicación</th><th class="numeric">Físico</th><th class="numeric">Reservado</th><th class="numeric">Disponible</th></tr></thead>
+        <tbody>
+          {% for balance in balances %}
+            <tr>
+              <td>{{ balance.location.warehouse.name }}<small>{{ balance.location.warehouse.city }}</small></td>
+              <td>{{ balance.location.code }}</td>
+              <td class="numeric">{{ balance.quantity|floatformat:'-4' }} {{ lot.product.unit }}</td>
+              <td class="numeric">{{ balance.reserved|floatformat:'-4' }} {{ lot.product.unit }}</td>
+              <td class="numeric">{{ balance.available|floatformat:'-4' }} {{ lot.product.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted small">Este lote todavía no registra existencias en ninguna ubicación.</p>
+  {% endif %}
+</section>
+
+{% if is_terminal %}
+  <div class="notice error" role="status">Este lote está en estado <strong>Rechazado</strong> (terminal). No admite nuevos cambios de calidad.</div>
+{% else %}
+  {% if lot.quality == 'APTO' and total_reserved > 0 %}
+    <div class="notice error" role="status">Este lote tiene <strong>{{ total_reserved|floatformat:'-4' }} {{ lot.product.unit }}</strong> en reservas activas. Debe liberar o cancelar las OT/GTI comprometidas antes de pasarlo a cuarentena o rechazo.</div>
+  {% endif %}
+  <form method="post" class="surface form-surface" data-dirty-guard data-operation-form>
+    {% csrf_token %}
+    <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+    <h2>Cambiar condición de calidad</h2>
+    {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% if preview %}
+      <div class="confirmation">
+        <p class="eyebrow">REVISA ANTES DE CONFIRMAR</p>
+        <h2>{{ lot.get_quality_display }} → {{ preview_label }}</h2>
+        <p>Lote {{ lot.code }} · {{ lot.product.sku }}</p>
+        <p>Documento: {{ form.cleaned_data.document }}</p>
+        <p>Motivo: {{ form.cleaned_data.reason }}</p>
+      </div>
+    {% endif %}
+    {% include 'inventory/_form_fields.html' %}
+    <div class="form-actions">
+      {% if preview %}
+        <button class="button primary" name="confirm" value="yes">Confirmar cambio de calidad</button>
+        <button class="button secondary" name="edit" value="yes" formnovalidate>Actualizar revisión</button>
+      {% else %}
+        <button class="button primary">Revisar cambio</button>
+      {% endif %}
+      <a class="text-link" href="{% url 'catalog' %}?warehouse={{ warehouse.id }}#lotes">Cancelar</a>
+    </div>
+    <p class="help">El cambio queda registrado en el historial auditable de calidad vía <code>PKG_INVENTARIO</code>. Un lote rechazado no puede volver a apto ni a cuarentena.</p>
+  </form>
+{% endif %}
+
+<section class="surface">
+  <div class="section-head">
+    <div>
+      <h2>Historial de calidad</h2>
+      <p class="muted small">Registro inmutable de decisiones de jefatura sobre este lote.</p>
+    </div>
+  </div>
+  {% if events %}
+    <div class="production-list">
+      {% for event in events %}
+        <article class="production-item">
+          <div class="production-head transfer-movement">
+            <strong>{{ event.get_previous_quality_display }} → {{ event.get_new_quality_display }}</strong>
+            <span>{{ event.document }}</span>
+          </div>
+          <p>{{ event.reason }}</p>
+          <small>{{ event.created_by.username }} · {{ event.warehouse.city }} · {{ event.created_at|date:'d/m/Y H:i:s' }}</small>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty"><h3>Sin cambios registrados</h3><p>Este lote conserva su condición de calidad inicial.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

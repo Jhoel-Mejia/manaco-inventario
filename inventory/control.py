@@ -49,10 +49,10 @@ def measure_inventory(*, product_id, warehouse_id, as_of=None):
             (SELECT NVL(SUM(p.quantity-p.received_quantity),0) FROM INV_PURCHASE_LINE p
               JOIN INV_PURCHASE_ORDER o ON o.id=p.purchase_order_id
               WHERE p.product_id=ctx.pid AND o.warehouse_id=ctx.wid AND o.status IN ('APROBADA','RECIBIDA_PARCIAL')),
-            (SELECT NVL(SUM(t.quantity-t.received_quantity),0) FROM transfers t JOIN INV_LOT l ON l.id=t.lot_id
+            (SELECT NVL(SUM(t.quantity-t.received_quantity-t.lost_quantity),0) FROM transfers t JOIN INV_LOT l ON l.id=t.lot_id
               WHERE t.destination_id=ctx.wid AND t.status='EN_TRANSITO' AND l.quality='APTO'
                 AND (l.expires_on IS NULL OR l.expires_on>ctx.cutoff)),
-            (SELECT NVL(SUM(quantity-received_quantity),0) FROM transfers WHERE destination_id=ctx.wid AND status='CON_DIFERENCIA'),
+            (SELECT NVL(SUM(quantity-received_quantity-lost_quantity),0) FROM transfers WHERE destination_id=ctx.wid AND status='CON_DIFERENCIA'),
             (SELECT NVL(SUM(GREATEST(m.required_quantity-m.delivered_quantity,0)),0)
               FROM INV_WORK_ORDER_MATERIAL m JOIN INV_WORK_ORDER o ON o.id=m.work_order_id
               WHERE m.product_id=ctx.pid AND o.warehouse_id=ctx.wid

@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
 import json
+import os
 import threading
 from unittest.mock import patch
 from uuid import uuid4
@@ -10,11 +11,11 @@ from uuid import uuid4
 import oracledb
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import connection, connections, transaction, DatabaseError
+from django.db import connection, connections, DatabaseError
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
-from .models import (Assignment, Balance, Location, Lot, Movement, Operation, Product,
+from .models import (Assignment, Balance, Location, Lot, Movement, Product,
                      PurchaseOrder, PurchaseOrderLine, Supplier, Valuation, Warehouse)
 from .purchasing import (PurchaseError, approve_purchase_order, cancel_purchase_order,
                          receive_purchase_line)
@@ -217,7 +218,8 @@ class InventoryAcceptanceTests(TransactionTestCase):
         self.assertEqual(self.client.get("/?warehouse=invalid").status_code, 404)
 
     def test_runtime_account_cannot_modify_ledger_or_balances(self):
-        cfg = json.loads((settings.BASE_DIR / ".runtime/local.json").read_text())
+        settings_file = os.environ.get("MANACO_TEST_SETTINGS_FILE", "local.json")
+        cfg = json.loads((settings.BASE_DIR / ".runtime" / settings_file).read_text())
         with oracledb.connect(user="MANACO_APP", password=cfg["app"], dsn=settings.DATABASES["default"]["NAME"]) as db:
             with db.cursor() as cur:
                 for table in ["INV_MOVEMENT", "INV_BALANCE", "INV_VALUATION"]:
@@ -496,3 +498,6 @@ from .tests_completions import CompletionAcceptanceTests  # noqa: E402,F401
 from .tests_reports import ReportAcceptanceTests, ReportExportTests  # noqa: E402,F401
 from .tests_practice import PracticeDataTests, ReceptionExpiryTests  # noqa: E402,F401
 from .tests_realtime_offline import PWAEndpointsTests, HealthAndSecurityMiddlewareTests  # noqa: E402,F401
+from .tests_core_gaps import CoreGapsFormTests, CoreGapsAcceptanceTests  # noqa: E402,F401
+from .tests_accounts import AccountManagementTests  # noqa: E402,F401
+from .tests_traceability import TraceabilityTests  # noqa: E402,F401

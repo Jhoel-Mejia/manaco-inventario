@@ -1,6 +1,5 @@
 """Bocetos HTML locales de la misma pantalla, sin conectar a la base de datos."""
 import os
-from pathlib import Path
 import shutil
 import sys
 from types import SimpleNamespace

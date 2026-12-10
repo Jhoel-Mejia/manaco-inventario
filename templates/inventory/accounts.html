@@ -1,0 +1,87 @@
+{% extends 'base.html' %}{% block title %}Cuentas{% endblock %}{% block section %}Cuentas{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><h1>Cuentas</h1><p class="muted">Gestiona el acceso a {{ warehouse.name }}.</p></div>
+</div>
+{% include 'inventory/_warehouse_switch.html' %}
+
+<div class="catalog-forms account-forms">
+  <form method="post" class="surface form-surface" data-dirty-guard>
+    {% csrf_token %}
+    <input type="hidden" name="warehouse" value="{{ warehouse.pk }}">
+    <input type="hidden" name="operation" value="create">
+    <h2>Crear cuenta</h2>
+    <p class="muted small">La persona recibirá una clave temporal válida durante 24 horas.</p>
+    {{ creation.non_field_errors }}
+    {% include 'inventory/_form_fields.html' with form=creation %}
+    <div class="form-actions"><button class="button primary">Crear cuenta</button></div>
+  </form>
+  <form method="post" class="surface form-surface" data-dirty-guard>
+    {% csrf_token %}
+    <input type="hidden" name="warehouse" value="{{ warehouse.pk }}">
+    <input type="hidden" name="operation" value="assign">
+    <h2>Dar acceso a una cuenta existente</h2>
+    <p class="muted small">Usa su nombre de usuario exacto. La persona conserva su contraseña.</p>
+    {{ assignment.non_field_errors }}
+    {% include 'inventory/_form_fields.html' with form=assignment %}
+    <div class="form-actions"><button class="button primary">Dar acceso</button></div>
+  </form>
+</div>
+
+<section class="surface account-section" id="accesos">
+  <div class="section-head"><h2>Accesos que puedes gestionar</h2></div>
+  {% if page.object_list %}
+  <div class="table-scroll" tabindex="0" aria-label="Cuentas con acceso al almacén">
+    <table>
+      <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody>
+      {% for access in page %}
+        <tr>
+          <td><strong>{{ access.user.username }}</strong><small>{{ access.user.get_full_name }}</small></td>
+          <td>{{ access.get_role_display }}</td>
+          <td>{% if access.pending %}<span class="status warn">Activación pendiente</span>{% else %}<span class="status">Activa</span>{% endif %}</td>
+          <td>
+            {% if access.pending and not access.other_warehouses %}
+            <div><a class="text-link" href="{% url 'account_reissue' access.pk %}?warehouse={{ warehouse.pk }}">Reemitir clave</a></div>
+            {% endif %}
+            <a class="text-link" href="{% url 'account_revoke' access.pk %}?warehouse={{ warehouse.pk }}">Retirar acceso</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><p>Todavía no hay cuentas que puedas gestionar en este almacén.</p></div>
+  {% endif %}
+  {% if page.has_other_pages %}
+  <nav class="form-actions" aria-label="Páginas de cuentas">
+    {% if page.has_previous %}<a class="button secondary" href="?warehouse={{ warehouse.pk }}&amp;page={{ page.previous_page_number }}#accesos">Anterior</a>{% endif %}
+    <span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="button secondary" href="?warehouse={{ warehouse.pk }}&amp;page={{ page.next_page_number }}#accesos">Siguiente</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+
+{% if events %}
+<section class="surface account-section">
+  <div class="section-head"><h2>Actividad reciente del almacén</h2></div>
+  <div class="table-scroll" tabindex="0" aria-label="Actividad reciente de cuentas">
+    <table>
+      <thead><tr><th>Fecha</th><th>Acción</th><th>Cuenta</th><th>Rol</th><th>Realizó</th></tr></thead>
+      <tbody>
+      {% for event in events %}
+        <tr>
+          <td>{{ event.created_at|date:'d/m/Y H:i' }}</td>
+          <td>{{ event.get_action_display }}</td>
+          <td>{{ event.user.username }}</td>
+          <td>{{ event.get_role_display }}</td>
+          <td>{% if event.actor %}{{ event.actor.username }}{% else %}Responsable técnico{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

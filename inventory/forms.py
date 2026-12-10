@@ -1,10 +1,11 @@
 import uuid
 from decimal import Decimal
 from django import forms
+from django.contrib.auth.forms import PasswordChangeForm
 from django.db.models import Q
 from django.utils import timezone
 from .models import (BillOfMaterials, BOMLine, Location, Lot, Product, PurchaseOrder,
-                     PurchaseOrderLine, Reservation, Supplier, WorkOrder, WorkOrderMaterial)
+                     PurchaseOrderLine, Supplier, WorkOrder)
 
 
 class MovementForm(forms.Form):
@@ -95,8 +96,7 @@ class SupplierForm(forms.ModelForm):
         model = Supplier
         fields = ["code", "name", "active", "lead_time_days", "contact"]
         labels = {"code": "Código", "name": "Proveedor", "lead_time_days": "Plazo estimado en días",
-                  "contact": "Contacto ficticio"}
-        help_texts = {"contact": "Dato de demostración; no se contacta a ningún proveedor real."}
+                  "contact": "Contacto"}
 
     def clean_code(self):
         return self.cleaned_data["code"].strip().upper()
@@ -330,3 +330,63 @@ class DeliverMaterialForm(forms.Form):
         if quantity > self.reservation.remaining:
             raise forms.ValidationError(f"Solo quedan {self.reservation.remaining} reservados.")
         return quantity
+
+
+class ProductEditForm(forms.ModelForm):
+    class Meta:
+        model = Product
+        fields = ["name", "family", "manufacturable", "size", "color", "perishable", "active"]
+        labels = {"perishable": "Requiere vencimiento", "active": "Producto activo"}
+        help_texts = {
+            "active": "Para desactivar, el producto no debe tener stock, reservas ni OC/OT/GTI abiertas.",
+        }
+
+
+class SupplierEditForm(forms.ModelForm):
+    class Meta:
+        model = Supplier
+        fields = ["name", "active", "lead_time_days", "contact"]
+        labels = {"name": "Proveedor", "active": "Proveedor activo",
+                  "lead_time_days": "Plazo estimado en días", "contact": "Contacto"}
+
+    def clean_lead_time_days(self):
+        days = self.cleaned_data["lead_time_days"]
+        if days < 0:
+            raise forms.ValidationError("El plazo no puede ser negativo.")
+        return days
+
+
+class LotQualityForm(forms.Form):
+    key = forms.UUIDField(widget=forms.HiddenInput, initial=uuid.uuid4)
+    new_quality = forms.ChoiceField(label="Nueva condición de calidad", choices=[])
+    document = forms.CharField(label="Documento de respaldo", max_length=60,
+        help_text="Acta de inspección, informe de calidad o resolución interna.")
+    reason = forms.CharField(label="Motivo del cambio", max_length=240,
+        widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, lot, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lot = lot
+        self.fields["new_quality"].choices = [
+            (value, label) for value, label in Lot.Quality.choices if value != lot.quality
+        ]
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("autocomplete", "off")
+        self.fields["document"].widget.attrs["spellcheck"] = "false"
+
+
+class OwnPasswordChangeForm(PasswordChangeForm):
+    """Actualiza únicamente AUTH_USER.PASSWORD para preservar mínimo privilegio en MANACO_APP."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Contraseña actual"
+        self.fields["new_password1"].label = "Contraseña nueva"
+        self.fields["new_password2"].label = "Confirmar contraseña nueva"
+
+    def save(self, commit=True):
+        password = self.cleaned_data["new_password1"]
+        self.user.set_password(password)
+        if commit:
+            self.user.save(update_fields=["password"])
+        return self.user

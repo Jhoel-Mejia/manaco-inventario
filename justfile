@@ -16,6 +16,21 @@ preparar:
 ejecutar:
     uv run scripts/local.py serve
 
+presentacion-iniciar:
+    uv run scripts/local.py presentacion iniciar
+
+presentacion-preparar:
+    uv run scripts/local.py presentacion preparar
+
+presentacion-ejecutar puerto="8000":
+    uv run scripts/local.py presentacion ejecutar --puerto {{quote(puerto)}}
+
+presentacion-detener:
+    uv run scripts/local.py presentacion detener
+
+presentacion-pruebas:
+    uv run scripts/local.py presentacion pruebas
+
 red direccion:
     uv run scripts/local.py serve-lan --host {{quote(direccion)}}
 

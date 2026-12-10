@@ -90,11 +90,11 @@ def main(*, include_completion=False):
                   await page.getByRole('button',{{name:'Agregar componente',exact:true}}).click();
                   await page.getByRole('heading',{{name:'Calzado QA · receta sintética',exact:true}}).waitFor();
                 }}""")
-            browser.code(f"""async page => {{
-              await page.getByRole('button',{{name:'Activar BOM',exact:true}}).click();
-              await page.getByText('Activa',{{exact:true}}).waitFor();
-              await page.screenshot({{path:'evidence/production-start-bom-active.png',fullPage:true}});
-            }}""")
+            browser.code("""async page => {
+              await page.getByRole('button',{name:'Activar BOM',exact:true}).click();
+              await page.getByText('Activa',{exact:true}).waitFor();
+              await page.screenshot({path:'evidence/production-start-bom-active.png',fullPage:true});
+            }""")
             bom.refresh_from_db()
             assert bom.active and bom.lines.count() == 2 and Movement.objects.count() == moves_before
             results.append("APP agrega adhesivo/suela comprados y activa; fracción de par rechazada conservando selección. BOM no mueve stock.")

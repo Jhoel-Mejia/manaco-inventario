@@ -37,6 +37,68 @@
       <button class="button primary">Crear lote</button>
     </form>
   </div>
+
+  <div class="surface" id="productos">
+    <div class="section-head">
+      <div>
+        <h3>Productos registrados</h3>
+        <p class="muted small">SKU, unidad y paso son inmutables. Desde aquí puede editar atributos o activar/desactivar productos sin saldo ni documentos abiertos.</p>
+      </div>
+    </div>
+    {% if products %}
+      <div class="table-scroll" tabindex="0" aria-label="Productos registrados en el catálogo compartido">
+        <table>
+          <thead><tr><th>SKU</th><th>Producto</th><th>Familia</th><th>Unidad / paso</th><th>Fabricable</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>
+            {% for product in products %}
+              <tr>
+                <td><strong>{{ product.sku }}</strong></td>
+                <td>{{ product.name }}{% if product.size or product.color %}<small>{{ product.size }}{% if product.size and product.color %} · {% endif %}{{ product.color }}</small>{% endif %}</td>
+                <td>{{ product.family }}</td>
+                <td>{{ product.unit }} · {{ product.quantity_step|floatformat:'-4' }}</td>
+                <td>{% if product.manufacturable %}Sí{% else %}No{% endif %}</td>
+                <td>{% if product.active %}<span class="status">Activo</span>{% else %}<span class="status neutral">Inactivo</span>{% endif %}</td>
+                <td><a class="text-link" href="{% url 'product_edit' product.pk %}?warehouse={{ warehouse.id }}">Editar</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><h3>No hay productos registrados</h3><p>Cree el primer producto con el formulario superior.</p></div>
+    {% endif %}
+  </div>
+
+  <div class="surface" id="lotes">
+    <div class="section-head">
+      <div>
+        <h3>Lotes registrados y calidad</h3>
+        <p class="muted small">Gestione la liberación de cuarentena o el bloqueo de calidad sin mover existencias físicas.</p>
+      </div>
+    </div>
+    {% if lots %}
+      <div class="table-scroll" tabindex="0" aria-label="Lotes registrados y condición de calidad">
+        <table>
+          <thead><tr><th>Lote</th><th>Producto</th><th>Vencimiento</th><th>Calidad</th><th class="numeric">Saldo global</th><th class="numeric">Reservado</th><th>Acción</th></tr></thead>
+          <tbody>
+            {% for lot in lots %}
+              <tr>
+                <td><strong>{{ lot.code }}</strong></td>
+                <td>{{ lot.product.sku }}<small>{{ lot.product.name }}</small></td>
+                <td>{% if lot.expires_on %}{{ lot.expires_on|date:'d/m/Y' }}{% else %}—{% endif %}</td>
+                <td><span class="status {% if lot.quality == 'RECHAZADO' %}danger{% elif lot.quality == 'CUARENTENA' %}warn{% else %}neutral{% endif %}">{{ lot.get_quality_display }}</span></td>
+                <td class="numeric">{{ lot.total_quantity|floatformat:'-4' }} {{ lot.product.unit }}</td>
+                <td class="numeric muted">{{ lot.total_reserved|floatformat:'-4' }} {{ lot.product.unit }}</td>
+                <td><a class="text-link" href="{% url 'lot_quality' lot.pk %}?warehouse={{ warehouse.id }}">Calidad</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty"><h3>No hay lotes registrados</h3><p>Cree el primer lote con el formulario superior.</p></div>
+    {% endif %}
+  </div>
 </section>
 
 <section class="surface catalog-locations" id="ubicaciones" aria-labelledby="locations-title">
@@ -77,7 +139,7 @@
     <div class="table-scroll" tabindex="0" aria-label="Ubicaciones del almacén; desplace horizontalmente para ver todas las columnas">
       <table>
         <caption class="sr-only">Ubicaciones de {{ warehouse.name }}, con lotes y saldo físico</caption>
-        <thead><tr><th>Código</th><th>Estado</th><th class="numeric">Lotes</th><th class="numeric">Físico</th><th class="numeric">Reservado</th><th>Situación</th></tr></thead>
+        <thead><tr><th>Código</th><th>Estado</th><th class="numeric">Lotes</th><th class="numeric">Físico</th><th class="numeric">Reservado</th><th>Situación</th><th>Acción</th></tr></thead>
         <tbody>
           {% for location in locations %}
             <tr>
@@ -90,6 +152,13 @@
                 {% if location.quantity > 0 %}<span class="status">Con saldo</span>
                 {% elif location.lot_count %}<span class="status neutral">Sin saldo</span>
                 {% else %}<span class="status neutral">Sin movimientos</span>{% endif %}
+              </td>
+              <td>
+                <form method="post" action="{% url 'location_toggle' location.pk %}" class="inline-action-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+                  <button class="text-link" type="submit">{% if location.active %}Desactivar{% else %}Activar{% endif %}</button>
+                </form>
               </td>
             </tr>
           {% endfor %}

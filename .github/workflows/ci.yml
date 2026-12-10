@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [principal]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings
+      DJANGO_SECRET_KEY: ci-check-only-not-for-production
+      ORACLE_PASSWORD: ci-check-only-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv y Python 3.14
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+
+      - name: Sincronizar dependencias bloqueadas
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: uvx ruff check config inventory scripts
+
+      - name: Compilación de sintaxis Python
+        run: uv run python -m compileall -q config inventory scripts
+
+      - name: Chequeo de configuración Django y migraciones
+        run: |
+          uv run python manage.py check
+          uv run python manage.py makemigrations --check --dry-run
+
+      - name: Pruebas unitarias sin Oracle
+        run: |
+          uv run python -m unittest scripts/test_local_stop.py
+          uv run python scripts/test_recovery.py
+          uv run python -c "
+          import django, unittest
+          django.setup()
+          suite = unittest.defaultTestLoader.loadTestsFromNames([
+              'inventory.tests_control.ControlMathTests',
+              'inventory.tests_migrations.MigrationIntrospectionTests',
+              'inventory.tests_practice.ReceptionExpiryTests',
+              'inventory.tests_reports.ReportExportTests',
+              'inventory.tests_core_gaps.CoreGapsFormTests',
+          ])
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          raise SystemExit(0 if result.wasSuccessful() else 1)
+          "
+
+      - name: Verificar enlaces locales en documentación pública
+        run: |
+          uv run python -c "
+          import re
+          from pathlib import Path
+          errors = []
+          for doc in [Path('README.md'), Path('docs/manual-tecnico.md')]:
+              text = doc.read_text(encoding='utf-8')
+              for target in re.findall(r'\[[^\]]+\]\(([^)]+)\)', text):
+                  if target.startswith(('http://', 'https://', '#', 'mailto:')):
+                      continue
+                  path_part = target.split('#', 1)[0]
+                  resolved = (doc.parent / path_part).resolve()
+                  if not resolved.exists():
+                      errors.append(f'{doc}: enlace roto -> {target}')
+          if errors:
+              raise SystemExit('\n'.join(errors))
+          print('Enlaces locales verificados.')
+          "

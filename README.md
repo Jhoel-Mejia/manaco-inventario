@@ -10,25 +10,33 @@ empresarial verificada.
 
 ## Funcionalidades
 
-- Acceso por rol y asignación de almacén.
-- Catálogo, lotes, ubicaciones, existencias, reservas y Kardex.
+- Acceso por rol, alta y retiro de acceso por almacén, y cambio de contraseña propio.
+- Catálogo compartido (alta y edición conservadora de productos, ubicaciones y
+  proveedores), lotes con gestión auditable de calidad (`CUARENTENA` →
+  `APTO`/`RECHAZADO`), existencias, reservas y Kardex.
 - Compras con aprobación y recepción parcial por línea.
 - Fabricación con recetas versionadas, OT, reservas, entregas, retornos,
   mermas, declaración e inspección del terminado.
-- Transferencias con despacho, tránsito y recepción parcial entre ciudades.
+- Transferencias con despacho, tránsito, recepción parcial y resolución de
+  diferencias (`FALTANTE`, `DANADO`, `SOBRANTE`) por Jefatura.
 - Reposición SS/ROP/EOQ y simulación comparativa reproducible.
 - Reportes históricos y exportación PDF/XLSX.
+- Trazabilidad por lote en ambos sentidos con compras, calidad, fabricación y
+  transferencias.
 
 ## Documentación
 
 - [Manual técnico](docs/manual-tecnico.md) ([Word editable](docs/manual-tecnico.docx)): instalación, configuración,
   arquitectura, rutas de archivos, pruebas y mantenimiento.
-- [Manual de usuario](docs/manual-usuario.pdf): guía visual por rol con
-  capturas, flechas y marcos rojos.
+- [Manual de usuario](docs/manual-usuario.pdf). La guía de la versión final
+  explica Cuentas, el menú de usuario y Trazabilidad. A continuación está la
+  guía visual por rol de los recorridos base.
 - [Estructura SQL de la base de datos](docs/defensa/base-de-datos-completa.sql).
   Contiene definiciones del esquema, sin registros ni contraseñas. Es una
   referencia para lectura e ingeniería inversa; la instalación utiliza las
   migraciones de Django y sus SQL versionados en `sql/`.
+- [Modelo entidad–relación](docs/defensa/modelo-entidad-relacion.pdf).
+- [Licencia MIT](LICENSE).
 
 ## Requisitos
 
@@ -69,6 +77,30 @@ La configuración privada y el volumen Oracle forman una instalación vinculada.
 Conservarlos juntos: borrar `.runtime/local.json` y conservar el volumen no
 constituye una reinstalación válida.
 
+## Presentación reproducible
+
+```sh
+just instalar
+just presentacion-iniciar
+just presentacion-preparar
+just presentacion-ejecutar
+```
+
+Abrir **http://127.0.0.1:8000/** con `jefatura` o `consulta`. El campo `demo`
+de `.runtime/presentacion.json` contiene la contraseña local. La base de
+presentación tiene su propio volumen y escucha en `127.0.0.1:15211`. Volver
+a preparar la misma instancia conserva sus registros y evita duplicar la carga.
+
+En Cochabamba, **Trazabilidad** permite buscar `ADH-2417` y seguir su recepción,
+liberación de calidad y consumo en `PT-CBA-007`. Desde el lote terminado se
+pueden abrir sus materiales y seguir la transferencia a Santa Cruz. En
+**Control de reposición**, `EMP-STD-01` presenta una recomendación para recorrer
+la compra y la recepción. Los productos, importes y operaciones de partida son
+inventados para la exposición.
+
+El APK utiliza el mismo sitio. El [manual técnico](docs/manual-tecnico.md#presentación-web-y-anexo-android)
+describe el acceso al entorno de presentación por una red privada.
+
 ## Arranque habitual
 
 ```sh
@@ -97,6 +129,12 @@ El servidor integrado se destina al desarrollo y a demostraciones supervisadas.
 El [manual técnico](docs/manual-tecnico.md#12-despliegue) describe los requisitos
 pendientes para una instalación productiva.
 
+En **Cuentas**, Jefatura concede o retira acceso a Bodega y Supervisión de
+Producción. Gerencia hace lo mismo para Jefatura. Cada operación se realiza en
+el almacén activo. El [manual técnico](docs/manual-tecnico.md#gestión-de-cuentas)
+describe el primer ingreso, el mantenimiento de Gerencia y la actualización de
+instalaciones existentes.
+
 ## Pruebas
 
 ```sh
@@ -115,7 +153,13 @@ Para interfaz, con un servidor local en 8000:
 ```sh
 uv run python scripts/verify_browser.py
 uv run python scripts/browser_completions.py
+uv run python scripts/browser_core_gaps.py
+uv run python scripts/browser_accounts.py
 ```
+
+El flujo de [CI en GitHub Actions](.github/workflows/ci.yml) ejecuta en cada push
+y pull request `ruff`, compilación de sintaxis, `manage.py check`, comprobación
+de migraciones, enlaces locales y la suite unitaria sin Oracle.
 
 Los scripts generan capturas y registros en `evidence/`, excluido de Git.
 La emulación móvil no sustituye una prueba física en el teléfono.
@@ -170,8 +214,8 @@ en la raíz, en `docs/` o en `scripts/`, revisar sus reglas de inclusión.
 ## Límites actuales
 
 - La confirmación de operaciones requiere conexión; no existe una cola offline.
-- Las diferencias de transferencia se documentan, pero su resolución por
-  Jefatura no está implementada en la interfaz.
+- Conteos físicos, ajustes y reubicación interna entre estantes quedan como
+  ampliaciones posteriores.
 - Los parámetros de reposición son estimados y deben justificar su fuente.
 - La simulación no altera existencias ni demuestra resultados empresariales.
 - El terminado se valora por material consumido; la merma aprobada se separa

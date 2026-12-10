@@ -20,7 +20,7 @@ class CalibrationForm(forms.Form):
     key = forms.UUIDField(widget=forms.HiddenInput,initial=uuid.uuid4)
     product = forms.ModelChoiceField(label="Producto",queryset=Product.objects.filter(active=True))
     source_notes = forms.CharField(label="Fuente y supuestos de los datos estimados",max_length=500,
-        widget=forms.Textarea(attrs={"rows":3}),help_text="Indique de dónde salen los valores. No se presentan como datos internos verificados de MANACO.")
+        widget=forms.Textarea(attrs={"rows":3}),help_text="Indique el periodo, la fuente y los supuestos usados.")
 
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)

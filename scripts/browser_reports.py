@@ -1,6 +1,5 @@
 """QA de reportes APP/TEST: descargas reales y copia estable ante entradas nuevas."""
 from datetime import timedelta
-from decimal import Decimal
 import json
 import os
 from uuid import uuid4

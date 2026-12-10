@@ -11,7 +11,7 @@ from django.db import connections
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
-from .models import (Assignment, Balance, Location, Lot, Movement, Operation, Product,
+from .models import (Assignment, Balance, Location, Lot, Operation, Product,
                      Transfer, TransferDiscrepancy, Valuation, Warehouse)
 from .services import InventoryError, register_movement
 from .transfers import (create_transfer, reserve_transfer, cancel_transfer, dispatch_transfer,

@@ -4,9 +4,9 @@ Lee credenciales locales sin imprimirlas. Nunca guarda cookies en evidence/.
 """
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from tempfile import NamedTemporaryFile
 import time
 import urllib.request
 from uuid import uuid4
@@ -21,10 +21,12 @@ commands = []
 results = []
 
 
-def cli(*args):
+def cli(*args, sensitive=()):
     result = subprocess.run(["playwright-cli", "-s=" + session, *args], cwd=ROOT,
                             capture_output=True, text=True, timeout=90)
-    safe = (result.stdout + result.stderr).replace(cfg["demo"], "[REDACTED]")
+    safe = result.stdout + result.stderr
+    for value in (cfg["demo"], *sensitive):
+        safe = safe.replace(value, "[REDACTED]")
     commands.append({"command": list(args), "exit": result.returncode, "output": safe})
     if result.returncode or "### Error" in result.stdout:
         raise RuntimeError(safe[-3500:])
@@ -35,9 +37,15 @@ def code(source):
     return cli("run-code", source)
 
 
+def private_code(source, *sensitive):
+    with NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".js", dir=RUNTIME) as file:
+        file.write(source)
+        file.flush()
+        return cli("run-code", "--filename=" + file.name, sensitive=sensitive)
+
+
 def login(port, username="bodega.cba"):
     # El archivo privado temporal evita poner contraseñas en argumentos o salida de herramientas.
-    file = RUNTIME / "browser-login.js"
     source = """async page => {
       page.removeAllListeners('dialog');
       page.on('dialog', async dialog => { await dialog.accept(); });
@@ -51,12 +59,7 @@ def login(port, username="bodega.cba"):
       if (await page.locator('body').getAttribute('class') !== 'look-sobria') throw new Error('No aplica la variante C');
       return {login:true,theme:'sobria'};
     }""".replace("PORT", str(port)).replace("USERNAME", json.dumps(username)).replace("PASSWORD", json.dumps(cfg["demo"]))
-    file.write_text(source)
-    file.chmod(0o600)
-    try:
-        cli("run-code", "--filename=" + str(file))
-    finally:
-        file.unlink(missing_ok=True)
+    private_code(source)
 
 
 def main():
@@ -124,8 +127,14 @@ def main():
           if (await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw new Error('Desbordamiento móvil');
           const account = page.locator('.mobile-account');
           if (!(await account.innerText()).includes('bodega.cba') || !(await account.innerText()).includes('Bodeguero')) throw new Error('Identidad móvil incompleta');
-          const box = await account.locator('.signout').boundingBox();
-          if (box.width < 44 || box.height < 44) throw new Error('Salir sin área táctil suficiente');
+          const profile = account.locator('summary');
+          const box = await profile.boundingBox();
+          if (!box || box.width < 44 || box.height < 44) throw new Error('Perfil sin área táctil suficiente');
+          await profile.click();
+          const exit = await account.getByRole('button', {name:'Cerrar sesión'}).boundingBox();
+          if (!exit || exit.width < 44 || exit.height < 44) throw new Error('Salir sin área táctil suficiente');
+          await profile.press('Escape');
+          if (await account.getByRole('button', {name:'Cerrar sesión'}).isVisible()) throw new Error('El perfil no se cerró con Escape');
           if (!(await page.locator('.warehouse-badge small').isVisible())) throw new Error('Ciudad oculta');
           if (await page.locator('#toggle-offline-sim, #offline-queue-drawer').count()) throw new Error('DOM offline residual');
                     await page.screenshot({path:'evidence/mobile.png',fullPage:true});

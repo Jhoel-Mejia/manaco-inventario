@@ -256,7 +256,7 @@ def build_apk():
             "androiddebugkey"
         ], check=True)
 
-    print(f"\n¡Éxito! APK generado correctamente:")
+    print("\n¡Éxito! APK generado correctamente:")
     print(f"  ➜ {OUTPUT_APK}")
     print(f"  Tamaño: {OUTPUT_APK.stat().st_size:,} bytes")
 

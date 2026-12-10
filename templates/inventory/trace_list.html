@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Trazabilidad{% endblock %}{% block section %}Trazabilidad{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>Trazabilidad por lote</h1>
+<p class="muted">Consulta movimientos, calidad y lotes relacionados en {{ warehouse.name }}.</p></div></div>
+{% include 'inventory/_warehouse_switch.html' %}
+<section class="surface" id="page">
+  <form class="search-row" method="get" role="search">
+    <input type="hidden" name="warehouse" value="{{ warehouse.pk }}">
+    <div><label for="trace-sku">SKU</label><input type="search" id="trace-sku" name="sku" value="{{ sku }}" maxlength="40"></div>
+    <div><label for="trace-lot">Código de lote</label><input type="search" id="trace-lot" name="lote" value="{{ code }}" maxlength="40"></div>
+    <button class="button primary">Buscar</button>
+  </form>
+  {% if page.object_list %}
+  <div class="table-scroll" tabindex="0" aria-label="Lotes del almacén">
+    <table>
+      <thead><tr><th>Lote</th><th>SKU y producto</th><th>Calidad actual</th><th>Vencimiento</th></tr></thead>
+      <tbody>{% for lot in page %}<tr>
+        <td><a class="text-link" href="{% url 'trace_detail' lot.pk %}?warehouse={{ warehouse.pk }}">{{ lot.code }}</a></td>
+        <td>{{ lot.product.sku }}<small>{{ lot.product.name }}</small></td>
+        <td>{{ lot.get_quality_display }}</td><td>{{ lot.expires_on|date:'d/m/Y'|default:'—' }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty"><p>No se encontraron lotes en este almacén. Revisa los filtros o cambia de almacén.</p></div>{% endif %}
+  {% include 'inventory/_trace_pager.html' with key='page' page=page %}
+</section>
+{% endblock %}

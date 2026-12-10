@@ -1,12 +1,17 @@
 from django.urls import path
 from . import views
+from . import account_views
+from . import catalog_views
 from . import transfer_views
 from . import control_views
 from . import disposition_views
 from . import completion_views
 from . import report_views
+from . import trace_views
 
 urlpatterns = [
+    path("trazabilidad/", trace_views.trace_list, name="trace_list"),
+    path("trazabilidad/lotes/<int:pk>/", trace_views.trace_detail, name="trace_detail"),
     path("reportes/", report_views.reports, name="reports"),
     path("reportes/exportar/<str:format>/", report_views.report_export, name="report_export"),
     path("produccion/ot/<int:pk>/declarar/", completion_views.production_declare, name="production_declare"),
@@ -29,11 +34,19 @@ urlpatterns = [
     path("transferencias/<int:pk>/despachar/", transfer_views.transfer_action, {"action": "dispatch"}, name="transfer_dispatch"),
     path("transferencias/<int:pk>/recibir/", transfer_views.transfer_action, {"action": "receive"}, name="transfer_receive"),
     path("transferencias/<int:pk>/diferencia/", transfer_views.transfer_action, {"action": "difference"}, name="transfer_difference"),
+    path("transferencias/<int:pk>/diferencias/<int:discrepancy_id>/resolver/", transfer_views.transfer_resolve, name="transfer_resolve"),
     path("", views.stock, name="stock"),
     path("movimientos/nuevo/", views.movement_new, name="movement_new"),
     path("movimientos/<int:pk>/", views.receipt, name="receipt"),
     path("kardex/", views.kardex, name="kardex"),
     path("catalogo/", views.catalog, name="catalog"),
+    path("catalogo/productos/<int:pk>/editar/", catalog_views.product_edit, name="product_edit"),
+    path("catalogo/lotes/<int:pk>/calidad/", catalog_views.lot_quality, name="lot_quality"),
+    path("catalogo/ubicaciones/<int:pk>/estado/", catalog_views.location_toggle, name="location_toggle"),
+    path("cuenta/contrasena/", account_views.account_password, name="account_password"),
+    path("cuentas/", account_views.account_list, name="accounts"),
+    path("cuentas/<int:pk>/retirar/", account_views.account_action, {"operation": "revoke"}, name="account_revoke"),
+    path("cuentas/<int:pk>/reemitir/", account_views.account_action, {"operation": "reissue"}, name="account_reissue"),
     path("compras/", views.purchase_list, name="purchase_list"),
     path("compras/nueva/", views.purchase_new, name="purchase_new"),
     path("compras/<int:pk>/", views.purchase_detail, name="purchase_detail"),
@@ -42,6 +55,7 @@ urlpatterns = [
     path("compras/<int:pk>/cancelar/", views.purchase_cancel, name="purchase_cancel"),
     path("compras/<int:pk>/lineas/<int:line_id>/recibir/", views.purchase_receive, name="purchase_receive"),
     path("proveedores/", views.supplier_list, name="supplier_list"),
+    path("proveedores/<int:pk>/editar/", catalog_views.supplier_edit, name="supplier_edit"),
     path("produccion/", views.production_list, name="production_list"),
     path("produccion/ot/nueva/", views.work_order_new, name="work_order_new"),
     path("produccion/ot/<int:pk>/", views.work_order_detail, name="work_order_detail"),
@@ -54,7 +68,6 @@ urlpatterns = [
     path("produccion/bom/<int:pk>/", views.bom_detail, name="bom_detail"),
     path("produccion/bom/<int:pk>/lineas/nueva/", views.bom_line_new, name="bom_line_new"),
     path("produccion/bom/<int:pk>/activar/", views.bom_activate, name="bom_activate"),
-    path("diseno/", views.design, name="design"),
     path("salud/", views.health, name="health"),
     path("manifest.webmanifest", views.pwa_manifest, name="pwa_manifest"),
 ]

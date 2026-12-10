@@ -77,7 +77,7 @@ def simulate(calibration, *, days, initial_stock, seed):
                 "modeled_cost":str((ordering+holding).quantize(Decimal("0.000001")))}}
     return {"scenarios":scenarios,"policies":results,"rules":{
         "engine":f"DAILY_BACKLOG_1 · Python {python_version()} · Random.gauss",
-        "demand":"Normal sintética truncada en cero, redondeada al paso HALF_UP",
+        "demand":"Distribución normal truncada en cero, redondeada al paso HALF_UP",
         "lead":"Días calendario enteros al alza, mínimo uno",
         "sequence":"Recepción, atender pendientes anteriores, demanda nueva, revisión al cierre",
         "shortage":"Demanda pendiente hasta atenderse; servicio mide atención inmediata",

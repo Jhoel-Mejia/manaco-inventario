@@ -1,6 +1,6 @@
 # Manual técnico
 
-Sistema de inventarios y producción · edición pública, noviembre de 2026.
+Sistema de inventarios y producción · edición pública, diciembre de 2026.
 
 Este documento está dirigido a quien instala, opera o modifica el código.
 Describe la implementación existente y sus límites. Los datos de demostración
@@ -48,12 +48,13 @@ esquema, no las vistas, consultas ni exportaciones de reportes.
 | SQL versionado | [sql/](../sql/) | Código PL/SQL y permisos utilizados por las migraciones |
 | Stock | [inventory/services.py](../inventory/services.py) | Servicios de movimientos y coordinación de operaciones de inventario |
 | Vistas generales | [inventory/views.py](../inventory/views.py) | Existencias, Kardex, catálogo, compras, BOM, OT, contexto y salud |
-| Formularios generales | [inventory/forms.py](../inventory/forms.py) | Validación de catálogo, movimientos, compras y producción base |
+| Catálogo, calidad y cuenta | [inventory/catalog.py](../inventory/catalog.py), [inventory/catalog_views.py](../inventory/catalog_views.py) | Edición conservadora de maestros, calidad de lotes vía PL/SQL y cambio de contraseña propio |
+| Formularios generales | [inventory/forms.py](../inventory/forms.py) | Validación de catálogo, calidad, contraseña, movimientos, compras y producción base |
 | Compras | [inventory/purchasing.py](../inventory/purchasing.py) | Órdenes, líneas, aprobación, cancelación y recepción |
 | Producción base | [inventory/production.py](../inventory/production.py) | Recetas, OT, autorización, reservas y entregas |
 | Retornos y mermas | [inventory/dispositions.py](../inventory/dispositions.py), [inventory/disposition_views.py](../inventory/disposition_views.py), [inventory/disposition_forms.py](../inventory/disposition_forms.py) | Disposición de material entregado y revisión de merma |
 | Cierre de producción | [inventory/completions.py](../inventory/completions.py), [inventory/completion_views.py](../inventory/completion_views.py), [inventory/completion_forms.py](../inventory/completion_forms.py) | Declaración, devolución para corregir y recepción del terminado |
-| Transferencias | [inventory/transfers.py](../inventory/transfers.py), [inventory/transfer_views.py](../inventory/transfer_views.py), [inventory/transfer_forms.py](../inventory/transfer_forms.py) | Guías, reservas, despacho, recepción y diferencias |
+| Transferencias | [inventory/transfers.py](../inventory/transfers.py), [inventory/transfer_views.py](../inventory/transfer_views.py), [inventory/transfer_forms.py](../inventory/transfer_forms.py) | Guías, reservas, despacho, recepción, actas y resolución de diferencias |
 | Reposición | [inventory/control.py](../inventory/control.py), [inventory/control_views.py](../inventory/control_views.py), [inventory/control_forms.py](../inventory/control_forms.py) | Medición, políticas, recomendaciones y compra vinculada |
 | Cálculos SS/ROP/EOQ | [inventory/control_math.py](../inventory/control_math.py) | Fórmulas decimales, precisión y redondeo operativo |
 | Simulación | [inventory/control_simulation.py](../inventory/control_simulation.py), [static/control.js](../static/control.js) | Motor comparativo y exploración del gráfico diario |
@@ -70,6 +71,7 @@ esquema, no las vistas, consultas ni exportaciones de reportes.
 | Operación local | [scripts/local.py](../scripts/local.py), [justfile](../justfile) | Oracle local, configuración privada, preparación y servidor |
 | Compilación Android | [scripts/build_apk.py](../scripts/build_apk.py) | Herramientas SDK, compilación, alineación y firma de depuración |
 | Recuperación | [scripts/recovery.py](../scripts/recovery.py) | Copia física en frío y restauración exclusivamente aislada |
+| Integración continua | [.github/workflows/ci.yml](../.github/workflows/ci.yml) | Lint, chequeos Django, enlaces y pruebas unitarias sin Oracle |
 
 ### Dónde intervenir según el cambio
 
@@ -203,20 +205,53 @@ El enlace puede cambiar con cada arranque. `Ctrl+C` cierra también el túnel.
 Las modalidades de servidor comparten puerto 8000. Elegir una y no iniciarlas
 simultáneamente. El arranque usa `--noreload`: reiniciar Django tras cambiar código.
 
+### Presentación web y anexo Android
+
+```sh
+just presentacion-iniciar
+just presentacion-preparar
+just presentacion-ejecutar
+```
+
+La presentación instala Oracle en `manaco-oracle-presentacion-data` y usa el
+puerto Oracle local 15211. El campo `demo` de `.runtime/presentacion.json`
+contiene la clave de los cinco usuarios de la carga. El entorno anterior usa
+el volumen `manaco-oracle-i1-data` y los comandos `just bd-iniciar` y
+`just ejecutar`. Selecciona un servidor web para usar el puerto 8000.
+
+La carga de presentación crea dos almacenes, nueve SKU, una compra parcial,
+dos OT, dos GTI, cambios de calidad y políticas de reposición con simulación.
+Se ejecuta en una sola transacción y utiliza los servicios normales para
+registrar stock y Kardex. Una repetición reconoce la apertura existente. Para
+detener su base conservando el volumen, usa `just presentacion-detener`.
+
+Para el APK en una red privada, detén el servidor web de presentación y
+sustituye la dirección de ejemplo por la IPv4 de la PC en esa red.
+
+```sh
+uv run python scripts/local.py presentacion ejecutar --host 192.168.1.50
+```
+
+En el APK configura la dirección y el puerto 8000. La demostración principal
+se realiza en el navegador de la PC. Para PDF y XLSX, usa un navegador estándar.
+
 ## 6. Base de datos
 
 ### Referencia SQL
 
 La estructura completa está en
 [docs/defensa/base-de-datos-completa.sql](defensa/base-de-datos-completa.sql).
-Su exportación documenta 37 tablas, 275 columnas, 79 claves foráneas y los dos
-paquetes de acceso/inventario con sus cuerpos. No contiene filas, contraseñas
+Su exportación documenta 40 tablas, 309 columnas, 88 claves foráneas y los tres
+paquetes de acceso, inventario y cuentas con sus cuerpos. No contiene filas, contraseñas
 ni instrucciones para crear usuarios.
+El [modelo entidad–relación](defensa/modelo-entidad-relacion.pdf) resume los
+vínculos principales y enumera las claves foráneas vigentes.
 
 El archivo se destina a consulta e ingeniería inversa. No sustituye un
 respaldo ni debe ejecutarse sobre el esquema operativo. La instalación y las
-actualizaciones siguen las migraciones de Django y sus siete archivos SQL
-versionados en `sql/`.
+actualizaciones siguen las migraciones de Django y los archivos SQL
+versionados en `sql/`. La gestión de cuentas está definida en las migraciones
+`0020` y `0021` y en [el paquete de cuentas](../sql/0011_account_management.sql).
 
 ### Separación de cuentas
 
@@ -242,6 +277,8 @@ Para actualizar la documentación del esquema de una instalación propia:
 uv run python scripts/export_schema_documentation.py
 ```
 
+Usa `--presentacion` para exportar desde la base de presentación.
+
 El script consulta el diccionario y las fuentes PL/SQL en una transacción de
 solo lectura. Reescribe la referencia SQL y genera un inventario JSON local,
 excluido de Git. Revisar el SQL antes de publicarlo y no incluir datos de filas.
@@ -251,6 +288,78 @@ excluido de Git. Revisar el SQL antes de publicarlo y no incluir datos de filas.
 Los permisos se evalúan por usuario, rol y almacén activo. Una cuenta de una
 ciudad no obtiene acceso a otra por cambiar un parámetro de URL. Todos los
 procesos deben conservar responsable, documento y estado admisible.
+
+### Catálogo, calidad de lotes y cuenta
+
+- **Edición conservadora de maestros:** Jefatura puede editar y activar/desactivar
+  productos, ubicaciones y proveedores mediante permisos `UPDATE` por columna.
+  `SKU`, `unidad`, `paso` y `código` de proveedor permanecen inmutables para
+  proteger el Kardex, la valoración y las políticas. Se bloquea desactivar
+  ubicaciones con saldo, reservas o GTI pendientes/reservadas, y productos con
+  stock, reservas o documentos abiertos (o desmarcar `fabricable` si existe BOM
+  activa u OT abierta).
+- **Gestión de calidad de lotes:** solo Jefatura cambia la condición del lote
+  mediante `PKG_INVENTARIO.cambiar_calidad_lote`, registrando un historial
+  inmutable en `INV_LOT_QUALITY_EVENT` (sin mover stock físico). Transiciones
+  admitidas: `CUARENTENA → APTO/RECHAZADO` y `APTO → CUARENTENA/RECHAZADO`.
+  `RECHAZADO` es terminal. Se bloquea sacar un lote de `APTO` mientras existan
+  reservas activas (`RESERVED > 0`) en cualquier almacén.
+- **Cambio de contraseña propio:** cualquier usuario autenticado puede actualizar
+  su propia clave desde `/cuenta/contrasena/`, conservando su sesión activa.
+  El cambio comprueba que la contraseña vigente siga siendo la que el usuario
+  validó. Así, un restablecimiento concurrente invalida el intento anterior.
+
+### Gestión de cuentas
+
+- En **Cuentas**, Jefatura gestiona accesos de Bodega y Supervisión de Producción.
+  Gerencia gestiona accesos de Jefatura. La autorización se comprueba para el
+  almacén activo en Django y en `PKG_CUENTAS`.
+- Para cada alta se genera una clave temporal válida durante 24 horas. La
+  persona que da el alta la entrega en privado. El usuario debe cambiarla antes
+  de operar. La reemisión desde la aplicación corresponde a la autoridad del
+  almacén cuando la cuenta sigue pendiente de activación y tiene un solo
+  almacén. El responsable técnico atiende las cuentas con acceso a varios
+  almacenes y la recuperación de contraseñas definitivas.
+- Para dar acceso a otro almacén se utiliza el usuario existente. Retirar el
+  acceso elimina la asignación de ese almacén y conserva la identidad, sus
+  operaciones históricas y las asignaciones restantes. El servidor vuelve a
+  comprobar la asignación en cada petición.
+- `MANACO_APP` ejecuta `PKG_CUENTAS` y lee las tablas de activación y auditoría.
+  Las altas, asignaciones y bajas se realizan mediante el paquete, en una
+  transacción coordinada por Django. El historial registra quién ejecutó
+  cada acción. Las claves se guardan en Oracle como hashes de Django.
+
+Para actualizar una instalación existente, el responsable técnico ejecuta
+`uv run python scripts/local.py upgrade-accounts` con Oracle activo y reinicia
+Django. Esto aplica las migraciones y prepara los sinónimos de ejecución.
+
+El responsable técnico usa el comando local con `--entorno test` o
+`--entorno owner` según el esquema autorizado. Añade `--presentacion` para
+administrar la instalación de presentación. Estos ejemplos usan TEST.
+
+```sh
+uv run python scripts/local.py cuentas-tecnico --entorno test alta-gerencia gerente.nuevo --almacen DEMO-CBA --nombres "Nombre" --apellidos "Apellido"
+uv run python scripts/local.py cuentas-tecnico --entorno test asignar-gerencia gerente.nuevo --almacen DEMO-SCZ
+uv run python scripts/local.py cuentas-tecnico --entorno test retirar-gerencia gerente.nuevo --almacen DEMO-SCZ
+uv run python scripts/local.py cuentas-tecnico --entorno test restablecer gerente.nuevo
+```
+
+El alta y el restablecimiento indican la ruta de un archivo de entrega privado
+en `.runtime/claves-temporales/`. El responsable técnico lo entrega por un canal
+privado y lo retira después de la entrega.
+
+### Trazabilidad por lote
+
+Jefatura y Gerencia consultan **Trazabilidad** en los almacenes donde tienen
+ese rol. La búsqueda combina SKU y código porque el código de lote se puede
+repetir en productos distintos. El detalle presenta movimientos, documentos,
+calidad por almacén y guías de transferencia que pasan por el almacén activo.
+Los enlaces respetan los permisos de la pantalla que recibe la consulta.
+
+El origen y destino de fabricación proceden de consumos positivos y
+recepciones confirmadas de producción. Al abrir un lote relacionado se
+consulta el siguiente vínculo directo. Las declaraciones sin recepción no
+aportan lotes terminados. La consulta solo lee datos de inventario.
 
 ### Compras
 
@@ -288,9 +397,23 @@ despacha. Bodega de destino recibe por partes hasta completar. El despacho
 crea tránsito: no es todavía disponible en destino. La recepción conserva el
 valor trasladado y recalcula el costo promedio del destino.
 
-Solo se cancela antes del despacho. El acta de diferencia no ajusta cantidades
-ni valor por sí sola y bloquea las recepciones ordinarias. Su resolución por
-Jefatura no está implementada en la interfaz.
+Solo se cancela antes del despacho. El acta de diferencia bloquea las recepciones
+ordinarias y deja la GTI en `CON_DIFERENCIA` hasta que Jefatura asignada al
+almacén de destino resuelva el acta mediante `PKG_INVENTARIO.resolver_diferencia_transferencia`
+con clave de confirmación idempotente, documento y motivo:
+
+- **Rechazar acta (`RECHAZADA`):** conserva el acta en el historial y reabre la
+  GTI a su estado previo (`EN_TRANSITO` o `RECIBIDA`), permitiendo continuar o
+  documentar un incidente posterior.
+- **Aprobar `FALTANTE` o `DANADO` (`PERDIDA_TRANSITO`):** descuenta cantidad y
+  valor proporcional del tránsito como pérdida sin crear stock en destino. Si
+  aún queda saldo pendiente en tránsito, la GTI vuelve a `EN_TRANSITO`; cuando
+  se liquida el 100 % (`recibido + perdido = despachado`), cierra como
+  `CERRADA_DIFERENCIA`.
+- **Aprobar `SOBRANTE`:** Jefatura elige entre **ingresar el excedente** a una
+  ubicación activa de destino (`INGRESO_SOBRANTE`, movimiento `ENTRADA` vía
+  `PKG_INVENTARIO` valorado al costo unitario de la GTI) o **cierre
+  administrativo sin ingreso** (`CIERRE_ADMIN`, devolución física al origen).
 
 ### Reposición y simulación
 
@@ -389,6 +512,10 @@ aviso para usar un navegador estándar. El APK no funciona como inventario offli
 
 ## 11. Pruebas
 
+La variante `just presentacion-pruebas` prepara el esquema TEST del Oracle de
+presentación y ejecuta la misma suite. La base que usa la demostración queda
+separada en OWNER.
+
 ### Comprobaciones sin vaciar Oracle
 
 ```sh
@@ -396,6 +523,7 @@ just verificar
 uv run python -m unittest scripts/test_local_stop.py
 uv run python scripts/test_recovery.py
 uv run python scripts/check_migrations.py
+uv run python scripts/check_migrations.py --presentacion
 ```
 
 Los tests de apagado/recuperación usan simulaciones y no apagan ni restauran
@@ -411,7 +539,10 @@ just pruebas
 El comando aplica migraciones y vacía `MANACO_TEST`, y después ejecuta la suite.
 Nunca usarlo contra OWNER ni mientras se ensaya con datos de TEST. Las pruebas
 se agregan a [inventory/tests.py](../inventory/tests.py), que enlaza los módulos
-de producción, transferencias, control, cierre, reportes y conectividad.
+de producción, transferencias, control, cierre, reportes, conectividad y cierre
+de brechas (`inventory/tests_core_gaps.py`), cuentas y trazabilidad. El flujo de
+[CI en GitHub Actions](../.github/workflows/ci.yml) verifica lint (`ruff`),
+compilación, migraciones, enlaces y la suite unitaria sin Oracle en cada push.
 
 ### Navegador
 
@@ -420,6 +551,9 @@ Con Chrome/Chromium y `playwright-cli` instalados y el servidor local activo:
 ```sh
 uv run python scripts/verify_browser.py
 uv run python scripts/browser_completions.py
+uv run python scripts/browser_core_gaps.py
+uv run python scripts/browser_accounts.py
+uv run python scripts/browser_traceability.py --presentacion
 ```
 
 La primera prueba administra un servidor QA local y prepara TEST; la segunda
@@ -451,6 +585,12 @@ ni una política automática de retención. Publicar el código no publica ni
 certifica una instancia productiva.
 
 ## 13. Respaldo y recuperación
+
+El procedimiento de esta sección se aplica a `manaco-oracle-i1-data` y a su
+configuración `.runtime/local.json`. Para reproducir el punto de partida de la
+presentación, utiliza la carga inicial en una instalación nueva de
+presentación. Conserva juntos su volumen y `.runtime/presentacion.json` si
+necesitas retener operaciones practicadas después de esa carga.
 
 El procedimiento implementado es una copia física con cierre limpio de Oracle
 y conservación del volumen completo y de su imagen exacta. No copia datafiles

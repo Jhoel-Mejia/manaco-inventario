@@ -36,6 +36,37 @@ class Assignment(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "warehouse"], name="INV_ASSIGN_UQ")]
 
 
+class AccountActivation(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.PROTECT)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "INV_ACCOUNT_ACTIVATION"
+
+
+class AccountEvent(models.Model):
+    class Action(models.TextChoices):
+        CREATED = "ALTA", "Alta de cuenta"
+        ASSIGNED = "ASIGNACION", "Acceso concedido"
+        REVOKED = "BAJA", "Acceso retirado"
+        REISSUED = "REEMISION", "Clave temporal reemitida"
+        RESET = "RESTABLECIMIENTO", "Contraseña restablecida"
+        ACTIVATED = "ACTIVACION", "Cuenta activada"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="account_events")
+    warehouse = models.ForeignKey(Warehouse, null=True, blank=True, on_delete=models.PROTECT)
+    role = models.CharField(max_length=16, choices=Assignment.Role.choices, blank=True)
+    action = models.CharField(max_length=18, choices=Action.choices)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.PROTECT, related_name="account_actions")
+    technical_actor = models.CharField(max_length=128, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "INV_ACCOUNT_EVENT"
+        ordering = ["-id"]
+
+
 class Location(models.Model):
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
     code = models.CharField("zona / estante / nivel", max_length=40)
@@ -90,6 +121,29 @@ class Lot(models.Model):
 
     def __str__(self):
         return f"{self.code} · {self.product.name} · {self.product.sku} ({self.product.unit})"
+
+
+class LotQualityEvent(models.Model):
+    """Historial inmutable de cambios de calidad de lote; escrito solo por PKG_INVENTARIO."""
+    key = models.CharField(max_length=36, unique=True)
+    payload_hash = models.CharField(max_length=64)
+    lot = models.ForeignKey(Lot, on_delete=models.PROTECT, related_name="quality_events")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT)
+    previous_quality = models.CharField(max_length=16, choices=Lot.Quality.choices)
+    new_quality = models.CharField(max_length=16, choices=Lot.Quality.choices)
+    document = models.CharField("Documento de respaldo", max_length=60)
+    reason = models.CharField("Motivo", max_length=240)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="lot_quality_events")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "INV_LOT_QUALITY_EVENT"
+        ordering = ["-id"]
+        constraints = [
+            models.CheckConstraint(condition=~Q(previous_quality=models.F("new_quality")), name="INV_LQE_DIFF"),
+            models.CheckConstraint(condition=~Q(previous_quality=Lot.Quality.REJECTED), name="INV_LQE_NOT_FROM_REJ"),
+        ]
 
 
 class Balance(models.Model):
@@ -501,6 +555,7 @@ class Transfer(models.Model):
         IN_TRANSIT = "EN_TRANSITO", "En tránsito"
         RECEIVED = "RECIBIDA", "Recibida"
         DIFFERENCE = "CON_DIFERENCIA", "Con diferencia"
+        CLOSED_DIFF = "CERRADA_DIFERENCIA", "Cerrada con diferencia"
         CANCELLED = "CANCELADA", "Cancelada"
 
     key = models.CharField(max_length=36, unique=True)
@@ -511,8 +566,10 @@ class Transfer(models.Model):
     location = models.ForeignKey(Location, on_delete=models.PROTECT)
     quantity = models.DecimalField(max_digits=14, decimal_places=4)
     received_quantity = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    lost_quantity = models.DecimalField(max_digits=14, decimal_places=4, default=0)
     dispatched_value = models.DecimalField(max_digits=22, decimal_places=6, default=0)
     received_value = models.DecimalField(max_digits=22, decimal_places=6, default=0)
+    lost_value = models.DecimalField(max_digits=22, decimal_places=6, default=0)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     request_document = models.CharField("Documento de solicitud", max_length=60)
     notes = models.CharField("Observación", max_length=240, blank=True)
@@ -535,15 +592,25 @@ class Transfer(models.Model):
             models.CheckConstraint(condition=Q(quantity__gt=0), name="INV_TR_QTY_POS"),
             models.CheckConstraint(condition=Q(received_quantity__gte=0) & Q(received_quantity__lte=models.F("quantity")), name="INV_TR_RECV_VALID"),
             models.CheckConstraint(condition=Q(dispatched_value__gte=0) & Q(received_value__gte=0) & Q(received_value__lte=models.F("dispatched_value")), name="INV_TR_VALUE_VALID"),
+            models.CheckConstraint(
+                condition=Q(lost_quantity__gte=0) & Q(lost_value__gte=0)
+                & Q(received_quantity__lte=models.F("quantity") - models.F("lost_quantity"))
+                & Q(received_value__lte=models.F("dispatched_value") - models.F("lost_value")),
+                name="INV_TR_LOSS_VALID",
+            ),
         ]
 
     @property
     def in_transit(self):
-        return self.quantity - self.received_quantity if self.dispatched_at else Decimal("0")
+        return self.quantity - self.received_quantity - self.lost_quantity if self.dispatched_at else Decimal("0")
 
     @property
     def transit_value(self):
-        return self.dispatched_value - self.received_value
+        return self.dispatched_value - self.received_value - self.lost_value
+
+    @property
+    def pending_discrepancy(self):
+        return self.discrepancies.filter(status=TransferDiscrepancy.Status.PENDING).first()
 
     def __str__(self):
         return self.number
@@ -555,18 +622,63 @@ class TransferDiscrepancy(models.Model):
         DAMAGED = "DANADO", "Daño"
         SURPLUS = "SOBRANTE", "Sobrante"
 
+    class Status(models.TextChoices):
+        PENDING = "PENDIENTE", "Pendiente de resolución"
+        APPROVED = "APROBADA", "Aprobada"
+        REJECTED = "RECHAZADA", "Rechazada"
+
+    class Resolution(models.TextChoices):
+        LOSS = "PERDIDA_TRANSITO", "Pérdida en tránsito"
+        RECEIVE_SURPLUS = "INGRESO_SOBRANTE", "Ingreso de sobrante"
+        ADMIN_CLOSE = "CIERRE_ADMIN", "Cierre administrativo"
+        DISMISSED = "RECHAZADA", "Acta rechazada"
+
     key = models.CharField(max_length=36, unique=True)
-    transfer = models.OneToOneField(Transfer, on_delete=models.PROTECT, related_name="discrepancy")
+    transfer = models.ForeignKey(Transfer, on_delete=models.PROTECT, related_name="discrepancies")
     kind = models.CharField(max_length=12, choices=Kind.choices)
     quantity = models.DecimalField(max_digits=14, decimal_places=4)
     document = models.CharField("Acta de diferencia", max_length=60)
     reason = models.CharField("Motivo", max_length=240)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    previous_status = models.CharField(max_length=20, choices=Transfer.Status.choices, default=Transfer.Status.IN_TRANSIT)
+    resolution = models.CharField(max_length=20, choices=Resolution.choices, blank=True)
+    resolved_value = models.DecimalField(max_digits=22, decimal_places=6, default=0)
+    resolve_key = models.CharField(max_length=36, null=True, blank=True, unique=True)
+    resolve_hash = models.CharField(max_length=64, blank=True)
+    resolution_document = models.CharField("Documento de resolución", max_length=60, blank=True)
+    resolution_reason = models.CharField("Motivo de resolución", max_length=240, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+    resolved_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name="transfer_discrepancies_resolved")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    movement = models.OneToOneField(Movement, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="transfer_surplus_resolution")
 
     class Meta:
         db_table = "INV_TRANSFER_DIFF"
-        constraints = [models.CheckConstraint(condition=Q(quantity__gt=0), name="INV_TR_DIFF_POS")]
+        ordering = ["-id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="INV_TR_DIFF_POS"),
+            models.CheckConstraint(condition=Q(resolved_value__gte=0), name="INV_TR_DIFF_VAL_NONNEG"),
+            models.CheckConstraint(
+                condition=(
+                    Q(status="PENDIENTE", resolved_by__isnull=True, resolved_at__isnull=True, movement__isnull=True)
+                    | Q(status="RECHAZADA", resolution="RECHAZADA", resolve_key__isnull=False,
+                        resolved_by__isnull=False, resolved_at__isnull=False, movement__isnull=True)
+                    | Q(status="APROBADA", resolve_key__isnull=False, resolved_by__isnull=False,
+                        resolved_at__isnull=False, kind__in=["FALTANTE", "DANADO"],
+                        resolution="PERDIDA_TRANSITO", movement__isnull=True)
+                    | Q(status="APROBADA", resolve_key__isnull=False, resolved_by__isnull=False,
+                        resolved_at__isnull=False, kind="SOBRANTE",
+                        resolution="CIERRE_ADMIN", movement__isnull=True)
+                    | Q(status="APROBADA", resolve_key__isnull=False, resolved_by__isnull=False,
+                        resolved_at__isnull=False, kind="SOBRANTE",
+                        resolution="INGRESO_SOBRANTE", movement__isnull=False)
+                ),
+                name="INV_TR_DIFF_STATE",
+            ),
+        ]
 
 
 class ReplenishmentPolicy(models.Model):

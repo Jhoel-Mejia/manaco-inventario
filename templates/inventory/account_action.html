@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block title %}{% if reissue %}Reemitir clave{% else %}Retirar acceso{% endif %}{% endblock %}
+{% block section %}Cuentas{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>{% if reissue %}Reemitir clave temporal{% else %}Retirar acceso{% endif %}</h1>
+    <p class="muted"><strong>{{ assignment.user.username }}</strong> · {{ assignment.get_role_display }} · {{ warehouse.name }}</p>
+  </div>
+</div>
+<form class="surface form-surface" method="post">
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.pk }}">
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  {% if reissue %}
+  <p>La clave temporal anterior dejará de funcionar. La nueva será válida durante 24 horas.</p>
+  {% else %}
+  <p>La persona perderá el acceso a este almacén. Su cuenta, historial y acceso a otros almacenes se conservan.</p>
+  {% endif %}
+  <div class="form-actions">
+    <button class="button primary">{% if reissue %}Generar nueva clave{% else %}Confirmar retiro{% endif %}</button>
+    <a class="text-link" href="{% url 'accounts' %}?warehouse={{ warehouse.pk }}#accesos">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

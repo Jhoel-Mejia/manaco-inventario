@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}Resolver diferencia · {{ transfer.number }}{% endblock %}{% block section %}Transferencias{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'transfer_detail' transfer.pk %}?warehouse={{ warehouse.id }}">← Volver a {{ transfer.number }}</a>
+<div class="page-heading"><div><p class="eyebrow">{{ transfer.number }} · {{ warehouse.city|upper }}</p><h1>Resolver diferencia de transferencia</h1><p class="muted">{{ transfer.source.city }} → {{ transfer.destination.city }} · {{ transfer.lot.product.name }} · {{ transfer.lot.code }}</p></div></div>
+<div class="notice" role="note"><strong>Acta {{ discrepancy.document }} · {{ discrepancy.get_kind_display }}: {{ discrepancy.quantity|floatformat:'-4' }} {{ transfer.lot.product.unit }}</strong><p>{{ discrepancy.reason }} · Registró {{ discrepancy.created_by.username }} ({{ discrepancy.created_at|date:'d/m/Y H:i' }}).</p></div>
+<form method="post" class="surface form-surface" data-dirty-guard data-operation-form>{% csrf_token %}<input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+{% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+{% if preview %}<div class="confirmation"><p class="eyebrow">REVISA ANTES DE CONFIRMAR</p><h2>{{ preview_decision_label }}</h2><p>{{ transfer.number }} · {{ discrepancy.get_kind_display }} de {{ discrepancy.quantity|floatformat:'-4' }} {{ transfer.lot.product.unit }}</p>
+{% if form.cleaned_data.location %}<p>Ubicación destino: {{ warehouse.city }} · {{ form.cleaned_data.location }}</p>{% endif %}
+<p>Documento: {{ form.cleaned_data.document }}</p>
+<p>Motivo: {{ form.cleaned_data.reason }}</p>
+</div>{% endif %}
+{% include 'inventory/_form_fields.html' %}
+<div class="form-actions">{% if preview %}<button class="button primary" name="confirm" value="yes">Confirmar resolución</button><button class="button secondary" name="edit" value="yes" formnovalidate>Actualizar revisión</button>{% else %}<button class="button primary">Revisar resolución</button>{% endif %}<a class="text-link" href="{% url 'transfer_detail' transfer.pk %}?warehouse={{ warehouse.id }}">Volver sin confirmar</a></div>
+<p class="help">En tránsito / pendiente actual: {{ transfer.in_transit|floatformat:'-4' }} {{ transfer.lot.product.unit }} ({{ transfer.transit_value|floatformat:2 }} BOB). La resolución queda auditada y solo se ejecuta una vez.</p></form>
+{% endblock %}

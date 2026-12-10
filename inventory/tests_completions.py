@@ -15,7 +15,7 @@ from .completions import declare_production, receive_production, return_producti
 from .control import measure_inventory
 from .dispositions import register_disposition, review_scrap
 from .models import (Assignment, Balance, Location, Lot, Movement, Operation, Product,
-                     ProductionCompletion, ProductionConsumption, Reservation, Valuation, Warehouse, WorkOrder)
+                     ProductionCompletion, ProductionConsumption, Valuation, Warehouse, WorkOrder)
 from .production import (ProductionError, activate_bom, add_bom_line, authorize_work_order,
     create_bom, create_work_order, deliver_material, reserve_material)
 from .services import InventoryError, register_movement

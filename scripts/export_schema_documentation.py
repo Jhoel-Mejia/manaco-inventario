@@ -1,17 +1,17 @@
 """Exportación documental de solo lectura, compatible con Oracle sin XDB."""
+import argparse
 import json
 import re
-from pathlib import Path
 import oracledb
-from local import ROOT, environment
+from local import PRESENTATION, ROOT, STANDARD, environment
 
 
 def quoted(value):
     return '"' + value.replace('"', '""') + '"'
 
 
-def export():
-    env = environment("owner")
+def export(target_database=STANDARD):
+    env = environment("owner", target_database)
     target = ROOT / "docs/defensa/base-de-datos-completa.sql"
     target.parent.mkdir(parents=True, exist_ok=True)
     inventory, parts = {}, []
@@ -142,4 +142,7 @@ SET SQLBLANKLINES ON
 
 
 if __name__=="__main__":
-    export()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--presentacion", action="store_true")
+    args = parser.parse_args()
+    export(PRESENTATION if args.presentacion else STANDARD)

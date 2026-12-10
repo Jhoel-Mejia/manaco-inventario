@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml"><link rel="stylesheet" href="{% static 'app.css' %}"><script defer src="{% static 'app.js' %}"></script></head>
-<body class="look-{{ look|default:'sobria' }}">
+<body class="look-sobria">
 <a class="skip" href="#main">Ir al contenido</a>
 <div class="app-layout">
 <aside class="sidebar" aria-label="Navegación principal">
@@ -20,11 +20,13 @@
   {% if can_control %}<a href="{% url 'control_dashboard' %}?warehouse={{ warehouse.id }}" {% if 'control' in request.resolver_match.url_name or 'simulation' in request.resolver_match.url_name %}aria-current="page"{% endif %}><span aria-hidden="true">◷</span> Control de reposición</a>{% endif %}
   <a href="{% url 'kardex' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'kardex' %}aria-current="page"{% endif %}><span aria-hidden="true">≡</span> Kardex</a>
   {% if can_report %}<a href="{% url 'reports' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'reports' or request.resolver_match.url_name == 'report_export' %}aria-current="page"{% endif %}><span aria-hidden="true">▥</span> Reportes</a>{% endif %}
-  {% if can_catalog %}<a href="{% url 'catalog' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'catalog' %}aria-current="page"{% endif %}><span aria-hidden="true">⊞</span> Catálogo y ubicaciones</a>{% endif %}
-  <a href="{% url 'design' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'design' %}aria-current="page"{% endif %}><span aria-hidden="true">◐</span> Propuestas visuales</a></nav>
-  <div class="sidebar-note"><span class="dot" aria-hidden="true"></span> Datos de demostración<p>Ingeniería de Control<br>Cochabamba · Santa Cruz</p></div>
-  <div class="account"><span class="avatar" aria-hidden="true">{{ request.user.username|first|upper }}</span><span>{{ request.user.username }}<small>{{ role }}</small></span>
-  <form action="{% url 'logout' %}" method="post" data-no-preprobe>{% csrf_token %}<button class="signout" title="Cerrar sesión" aria-label="Cerrar sesión">Salir ↪</button></form></div>
+  {% url 'trace_list' as trace_url %}
+  {% if can_report and trace_url %}<a href="{{ trace_url }}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'trace_list' or request.resolver_match.url_name == 'trace_detail' %}aria-current="page"{% endif %}><span aria-hidden="true">◎</span> Trazabilidad</a>{% endif %}
+  {% if can_catalog %}<a href="{% url 'catalog' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'catalog' or request.resolver_match.url_name == 'product_edit' or request.resolver_match.url_name == 'lot_quality' %}aria-current="page"{% endif %}><span aria-hidden="true">⊞</span> Catálogo y ubicaciones</a>{% endif %}
+  {% if can_manage_accounts %}<a href="{% url 'accounts' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'accounts' or request.resolver_match.url_name == 'account_revoke' or request.resolver_match.url_name == 'account_reissue' %}aria-current="page"{% endif %}><span aria-hidden="true">♙</span> Cuentas</a>{% endif %}
+  <a href="{% url 'account_password' %}?warehouse={{ warehouse.id }}" {% if request.resolver_match.url_name == 'account_password' %}aria-current="page"{% endif %}><span aria-hidden="true">◈</span> Contraseña</a></nav>
+  <div class="sidebar-note">Cochabamba · Santa Cruz</div>
+  <div class="account profile-account">{% include 'inventory/_profile_menu.html' %}</div>
 </aside>
 <div class="workspace">
 <header class="topbar">
@@ -32,7 +34,7 @@
   <div class="topbar-context">
     <span class="warehouse-badge"><span>Almacén activo</span><strong>{{ warehouse.name }}</strong><small>{{ warehouse.city }}</small></span>
     <div class="sync-status" id="sync-status-bar" role="status" aria-live="polite"><span class="sync-dot" aria-hidden="true"></span><span id="sync-status-label">En línea</span></div>
-    <div class="mobile-account"><span class="mobile-user"><strong>{{ request.user.username }}</strong><small>{{ role }}</small></span><form class="mobile-logout-form" action="{% url 'logout' %}" method="post" data-no-preprobe>{% csrf_token %}<button class="signout" aria-label="Cerrar sesión">Salir ↪</button></form></div>
+    <div class="mobile-account profile-account">{% include 'inventory/_profile_menu.html' %}</div>
   </div>
 </header>
 <div id="connectivity-alert" class="notice error notice-offline" role="alert" tabindex="-1" hidden><span>Sin conexión con el servidor. Modo de solo lectura: los datos escritos permanecen en pantalla.</span><button type="button" class="button secondary" id="retry-connectivity-btn">Reintentar conexión</button></div>
@@ -40,6 +42,5 @@
   {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
   {% block content %}{% endblock %}
 </main>
-<footer>{% if prototype %}Boceto estático · Controles ilustrativos · {% endif %}Datos sintéticos de demostración</footer>
 </div></div>
 </body></html>

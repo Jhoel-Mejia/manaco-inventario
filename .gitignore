@@ -2,6 +2,8 @@
 # Los documentos de trabajo y artefactos locales se conservan fuera de Git.
 /*
 !/.gitignore
+!/.gitattributes
+!/.github/
 !/README.md
 !/LICENSE
 !/pyproject.toml
@@ -39,6 +41,7 @@
 !/docs/defensa/
 /docs/defensa/*
 !/docs/defensa/base-de-datos-completa.sql
+!/docs/defensa/modelo-entidad-relacion.pdf
 
 # Secretos, estado, cachés y binarios, también dentro de fuentes.
 .runtime/

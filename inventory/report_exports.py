@@ -78,7 +78,7 @@ def render_xlsx(report):
     exact.auto_filter.ref = exact.dimensions
     for index, (label, value) in enumerate([
         *report_metadata(report), ("Filas",str(len(report["rows"]))), ("Referencia",report["id"]),
-        ("Alcance","Datos de demostración. Físico registrado; sin reservas/calidad históricas."),
+        ("Alcance","Físico registrado al corte con los datos maestros actuales. Sin reservas ni calidad históricas."),
         ("Precisión","Excel limita la precisión numérica; Exactos conserva decimales originales como texto."),
         ("Presentación","Importes a dos decimales; unitarios hasta seis. Totales calculados antes de redondear; las líneas visibles pueden diferir un centavo de su suma."),
         ("Maestros","Nombres y familias actuales; no se promete su versión histórica."),
@@ -130,7 +130,7 @@ def render_pdf(report):
     story = [Paragraph(_pdf_text(report["title"]),heading)]
     for label,value in report_metadata(report):
         story.append(Paragraph(_pdf_text(f"{label}: {value}"),normal))
-    story.append(Paragraph("America/La_Paz. Datos de demostración; maestros actuales. Físico registrado, sin reservas/calidad históricas.",normal))
+    story.append(Paragraph("America/La_Paz. Físico registrado al corte con los datos maestros actuales. Sin reservas ni calidad históricas.",normal))
     story.append(Paragraph("Importes a dos decimales; unitarios hasta seis. Totales calculados antes de redondear; la suma visible de líneas puede diferir un centavo. XLSX: originales en Exactos.",normal))
     story.append(Spacer(1,10))
     for item in report["summary"]:
@@ -174,7 +174,7 @@ def render_pdf(report):
         canvas.saveState()
         canvas.setFont("InventorySans",7)
         canvas.setFillColor(colors.HexColor("#657168"))
-        canvas.drawString(30,22,"Inventario - Datos de demostración - Consulta " + report["id"][:8])
+        canvas.drawString(30,22,"Inventario - Consulta " + report["id"][:8])
         canvas.drawRightString(width-30,22,f"Página {doc.page}")
         canvas.restoreState()
     document.build(story,onFirstPage=footer,onLaterPages=footer)

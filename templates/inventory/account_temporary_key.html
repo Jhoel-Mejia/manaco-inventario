@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block title %}Clave temporal{% endblock %}{% block section %}Cuentas{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Clave temporal</h1></div>
+<section class="surface form-surface" aria-label="Datos para el primer ingreso">
+  <p>Entrega estos datos en privado. La clave se muestra una sola vez y vence en 24 horas.</p>
+  <p>Usuario <strong>{{ username }}</strong></p>
+  <p><label for="temporary-password">Clave temporal</label>
+    <input id="temporary-password" type="text" value="{{ temporary_password }}" readonly autocomplete="off" spellcheck="false"></p>
+  <p>La persona deberá elegir una contraseña nueva antes de acceder al almacén.</p>
+  <div class="form-actions"><a class="button primary" href="{% url 'accounts' %}?warehouse={{ warehouse.pk }}">Volver a cuentas</a></div>
+</section>
+{% endblock %}

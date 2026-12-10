@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from .models import (BOMLine, BillOfMaterials, Location, Lot, Movement, Product,
                      Reservation, WorkOrder, WorkOrderMaterial)
-from .services import InventoryError, register_movement
+from .services import register_movement
 
 
 class ProductionError(Exception):

@@ -15,6 +15,11 @@ function showPendingSubmission(form, submitter) {
   submitter.textContent = submitter.name === 'confirm' ? 'Registrando…' : 'Preparando revisión…';
 }
 document.addEventListener('DOMContentLoaded', () => {
+  const temporaryPassword = document.querySelector('#temporary-password');
+  if (temporaryPassword) window.addEventListener('pagehide', () => {
+    temporaryPassword.removeAttribute('value');
+    temporaryPassword.value = '';
+  });
   const kind = document.querySelector('#id_kind'), cost = document.querySelector('#cost-field');
   if (kind && cost) {
     const update = () => {
@@ -27,6 +32,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const error = document.querySelector('#form-error') || document.querySelector('[aria-invalid="true"]');
   if (error) error.focus();
+  function closeProfilesOutside(event) {
+    for (const profile of document.querySelectorAll('.profile-menu[open]')) {
+      if (!profile.contains(event.target)) profile.open = false;
+    }
+  }
+  document.addEventListener('pointerdown', closeProfilesOutside);
+  document.addEventListener('focusin', closeProfilesOutside);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const profile = document.activeElement?.closest('.profile-menu[open]');
+    if (!profile) return;
+    event.preventDefault();
+    profile.open = false;
+    profile.querySelector('summary').focus();
+  });
   let isOnline = navigator.onLine !== false, inFlightProbe = null, isDirty = false;
   const alert = document.querySelector('#connectivity-alert');
   const guarded = form => form.matches('[data-dirty-guard], #movement-form');
@@ -72,7 +92,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = e.target;
     if (!isOnline) { e.preventDefault(); blocked(); return; }
     if (form.method.toLowerCase() === 'get' || form.hasAttribute('data-no-preprobe')) {
-      if (guarded(form) || form.action === document.querySelector('.mobile-logout-form')?.action) isDirty = false;
+      if (guarded(form) || form.matches('.profile-actions') ||
+          form.action === document.querySelector('.mobile-logout-form')?.action) isDirty = false;
       return;
     }
     const submitter = e.submitter || form._lastSubmitter;

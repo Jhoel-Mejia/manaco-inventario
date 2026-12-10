@@ -63,9 +63,12 @@ class SchemaGuardMiddleware:
             cursor.execute("SELECT USER,SYS_CONTEXT('USERENV','CURRENT_SCHEMA') FROM DUAL")
             if cursor.fetchone()!=("MANACO_APP","MANACO_TEST"):
                 raise RuntimeError("QA fuera de su esquema; petición detenida.")
-            cursor.execute("SELECT COUNT(*) FROM all_objects WHERE owner='MANACO_TEST' AND object_name IN ('PKG_ACCESO','PKG_INVENTARIO') AND object_type='PACKAGE' AND status='VALID'")
-            if cursor.fetchone()[0]!=2:
+            cursor.execute("SELECT COUNT(*) FROM all_objects WHERE owner='MANACO_TEST' AND object_name IN ('PKG_ACCESO','PKG_INVENTARIO','PKG_CUENTAS') AND object_type='PACKAGE' AND status='VALID'")
+            if cursor.fetchone()[0]!=3:
                 raise RuntimeError("Faltan los paquetes locales de TEST; no se permite resolver un sinónimo operativo.")
+            cursor.execute("SELECT COUNT(*) FROM all_tables WHERE owner='MANACO_TEST' AND table_name IN ('INV_ACCOUNT_ACTIVATION','INV_ACCOUNT_EVENT')")
+            if cursor.fetchone()[0]!=2:
+                raise RuntimeError("Faltan las tablas de cuentas en TEST.")
         response=self.get_response(request)
         response["X-Inventory-QA"]=os.environ["INVENTORY_QA_INSTANCE"]
         return response

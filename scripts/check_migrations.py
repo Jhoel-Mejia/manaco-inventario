@@ -6,15 +6,16 @@ import os
 import sys
 from unittest.mock import patch
 
-from local import ROOT, environment
+from local import PRESENTATION, ROOT, STANDARD, environment
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--role", choices=["app", "owner", "test"], default="app")
+    parser.add_argument("--presentacion", action="store_true")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT))
-    os.environ.update(environment(args.role))
+    os.environ.update(environment(args.role, PRESENTATION if args.presentacion else STANDARD))
     import django
     django.setup()
     from django.core.management.commands.runserver import Command

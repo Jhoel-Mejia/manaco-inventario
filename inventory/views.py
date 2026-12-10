@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from .forms import (MovementForm, ProductForm, LotForm, LocationForm, SupplierForm,
                     PurchaseOrderForm, PurchaseLineForm, ReceivePurchaseForm,
                     BOMForm, BOMLineForm, WorkOrderForm, ReserveMaterialForm, DeliverMaterialForm)
-from .models import (Assignment, Balance, BillOfMaterials, BOMLine, Location, Lot, Movement,
+from .models import (Assignment, Balance, BillOfMaterials, Location, Lot, Movement,
                      Product, PurchaseOrder, PurchaseOrderLine, Reservation, Supplier,
                      WorkOrder, WorkOrderMaterial, ReplenishmentRecommendation)
 from .production import (ProductionError, activate_bom, add_bom_line, authorize_work_order,
@@ -63,6 +63,7 @@ def context(request, warehouse_id=None, remember=True):
         request.session[SESSION_WAREHOUSE] = chosen.warehouse_id
     return {"warehouses": [a.warehouse for a in assignments], "warehouse": chosen.warehouse,
             "role": ("Producción" if chosen.role == "SUPERVISOR" else chosen.get_role_display()),
+            "role_code": chosen.role, "can_manage_accounts": chosen.role in ("JEFE", "GERENTE"),
             "can_write": chosen.role in ["BODEGUERO", "JEFE"],
             "can_catalog": chosen.role == "JEFE", "can_purchase": chosen.role in ["BODEGUERO", "JEFE"],
             "can_receive_purchase": chosen.role == "BODEGUERO",
@@ -79,8 +80,7 @@ def context(request, warehouse_id=None, remember=True):
             "can_operate_transfer": chosen.role == "BODEGUERO",
             "can_calibrate": chosen.role == "JEFE",
             "can_simulate": chosen.role in ["JEFE", "GERENTE"],
-            "can_control": chosen.role in Assignment.Role.values,
-            "look": request.GET.get("look") if request.GET.get("look") in ["calida", "definida", "sobria"] else "sobria"}
+            "can_control": chosen.role in Assignment.Role.values}
 
 
 @login_required
@@ -205,10 +205,16 @@ def catalog(request):
     created_id = request.GET.get("created", "")
     if request.method == "GET" and created_id.isdigit() and len(created_id) <= 18:
         created_location = Location.objects.filter(warehouse=ctx["warehouse"], pk=int(created_id)).first()
+    products = Product.objects.order_by("sku")
+    lots = Lot.objects.select_related("product").annotate(
+        total_quantity=Coalesce(Sum("balance__quantity"), Decimal("0")),
+        total_reserved=Coalesce(Sum("balance__reserved"), Decimal("0")),
+    ).order_by("product__sku", "code")
     ctx.update({"forms": forms, "locations": locations, "query": query,
                 "location_total": location_total, "active_location_total": active_location_total,
                 "created_location": created_location,
-                "product_count": Product.objects.count(), "lot_count": Lot.objects.count()})
+                "products": products, "lots": lots,
+                "product_count": products.count(), "lot_count": lots.count()})
     return render(request, "inventory/catalog.html", ctx)
 
 
@@ -607,12 +613,6 @@ def bom_activate(request, pk):
     else:
         messages.success(request, f"BOM v{bom.version} activa para {bom.product.name}.")
     return redirect("bom_detail", pk=bom.pk)
-
-
-@login_required
-@require_GET
-def design(request):
-    return render(request, "inventory/design.html", context(request))
 
 
 @require_GET

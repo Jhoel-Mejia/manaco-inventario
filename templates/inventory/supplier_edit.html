@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block title %}Editar proveedor · {{ supplier.code }}{% endblock %}{% block section %}Compras{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'supplier_list' %}?warehouse={{ warehouse.id }}">← Volver a proveedores</a>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">DATOS MAESTROS · COMPRAS</p>
+    <h1>Editar proveedor {{ supplier.code }}</h1>
+    <p class="muted">El código del proveedor es inmutable para preservar el historial de órdenes de compra.</p>
+  </div>
+  {% if supplier.active %}<span class="status">Activo</span>{% else %}<span class="status neutral">Inactivo</span>{% endif %}
+</div>
+<form method="post" class="surface form-surface" data-dirty-guard>
+  {% csrf_token %}
+  <input type="hidden" name="warehouse" value="{{ warehouse.id }}">
+  {% if form.non_field_errors %}<div class="notice error" role="alert" tabindex="-1" id="form-error">{{ form.non_field_errors }}</div>{% endif %}
+  {% include 'inventory/_form_fields.html' %}
+  <div class="form-actions">
+    <button class="button primary">Guardar proveedor</button>
+    <a class="text-link" href="{% url 'supplier_list' %}?warehouse={{ warehouse.id }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

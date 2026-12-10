@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Lote {{ lot.code }}{% endblock %}{% block section %}Trazabilidad{% endblock %}
+{% block content %}
+<a class="text-link" href="{% url 'trace_list' %}?warehouse={{ warehouse.pk }}">← Buscar otro lote</a>
+<div class="page-heading"><div>
+  <h1>{{ lot.code }}</h1>
+  <p class="muted">{{ lot.product.sku }} · {{ lot.product.name }} · {{ warehouse.name }}</p>
+</div></div>
+<div class="metrics">
+  <div><span>Calidad actual</span><strong>{{ lot.get_quality_display }}</strong></div>
+  <div><span>Vencimiento</span><strong>{{ lot.expires_on|date:'d/m/Y'|default:'Sin fecha' }}</strong></div>
+  <div><span>Unidad</span><strong>{{ lot.product.unit }}</strong></div>
+</div>
+{% for section in sections %}
+<section class="surface account-section" id="{{ section.key }}" aria-labelledby="trace-{{ section.key }}">
+  <div class="section-head"><h2 id="trace-{{ section.key }}">{{ section.title }}</h2></div>
+  {% if section.page.object_list %}
+    <div class="table-scroll" tabindex="0" aria-label="{{ section.title }}">
+    <table>
+      {% if section.key == 'movimientos' %}
+      <thead><tr><th>Fecha</th><th>Movimiento</th><th>Cantidad</th><th>Ubicación</th><th>Documentos vinculados</th></tr></thead>
+      <tbody>{% for movement in section.page %}<tr>
+        <td>{{ movement.happened_at|date:'d/m/Y H:i' }}</td><td>{{ movement.get_kind_display }}</td>
+        <td>{{ movement.quantity|floatformat:'-4' }} {{ lot.product.unit }}</td><td>{{ movement.location.code }}</td>
+        <td>
+          <a class="text-link" href="{% url 'receipt' movement.pk %}">{{ movement.document }}</a>
+          {% if movement.purchase_line %}<small>{% if can_purchase %}<a class="text-link" href="{% url 'purchase_detail' movement.purchase_line.purchase_order_id %}?warehouse={{ warehouse.pk }}">{{ movement.purchase_line.purchase_order.number }}</a>{% else %}{{ movement.purchase_line.purchase_order.number }}{% endif %}</small>{% endif %}
+          {% if movement.transfer %}<small>{{ movement.transfer.number }}</small>{% endif %}
+          {% with order=movement.trace_order %}
+          {% if order %}<small>{% if can_production %}<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.pk }}">{{ order.number }}</a>{% else %}{{ order.number }}{% endif %}</small>{% endif %}
+          {% endwith %}
+        </td>
+      </tr>{% endfor %}</tbody>
+      {% elif section.key == 'calidad' %}
+      <thead><tr><th>Fecha</th><th>Cambio</th><th>Documento</th><th>Motivo</th><th>Responsable</th></tr></thead>
+      <tbody>{% for event in section.page %}<tr>
+        <td>{{ event.created_at|date:'d/m/Y H:i' }}</td><td>{{ event.get_previous_quality_display }} → {{ event.get_new_quality_display }}</td>
+        <td>{{ event.document }}</td><td>{{ event.reason }}</td><td>{{ event.created_by.username }}</td>
+      </tr>{% endfor %}</tbody>
+      {% elif section.key == 'transferencias' %}
+      <thead><tr><th>Fecha</th><th>GTI</th><th>Ruta</th></tr></thead>
+      <tbody>{% for transfer in section.page %}<tr>
+        <td>{{ transfer.created_at|date:'d/m/Y H:i' }}</td>
+        <td>{% if can_transfer %}<a class="text-link" href="{% url 'transfer_detail' transfer.pk %}?warehouse={{ warehouse.pk }}">{{ transfer.number }}</a>{% else %}{{ transfer.number }}{% endif %}</td>
+        <td>{{ transfer.source.city }} → {{ transfer.destination.city }}</td>
+      </tr>{% endfor %}</tbody>
+      {% else %}
+      <thead><tr><th>Lote relacionado</th><th>Orden de trabajo</th><th>Material consumido</th></tr></thead>
+      <tbody>{% for consumption in section.page %}<tr>
+        {% if section.key == 'origen' %}
+          {% with related=consumption.delivery.lot %}
+          <td><a class="text-link" href="{% url 'trace_detail' related.pk %}?warehouse={{ warehouse.pk }}">{{ related.code }}</a><small>{{ related.product.sku }} · {{ related.product.name }}</small></td>
+          {% endwith %}
+        {% else %}
+          {% with related=consumption.completion.movement.lot %}
+          <td><a class="text-link" href="{% url 'trace_detail' related.pk %}?warehouse={{ warehouse.pk }}">{{ related.code }}</a><small>{{ related.product.sku }} · {{ related.product.name }}</small></td>
+          {% endwith %}
+        {% endif %}
+        {% with order=consumption.completion.work_order %}<td>{% if can_production %}<a class="text-link" href="{% url 'work_order_detail' order.pk %}?warehouse={{ warehouse.pk }}">{{ order.number }}</a>{% else %}{{ order.number }}{% endif %}</td>{% endwith %}
+        <td>{{ consumption.consumed_quantity|floatformat:'-4' }} {{ consumption.delivery.lot.product.unit }}</td>
+      </tr>{% endfor %}</tbody>
+      {% endif %}
+    </table>
+    </div>
+  {% else %}<div class="empty"><p>Sin registros en este almacén.</p></div>{% endif %}
+  {% include 'inventory/_trace_pager.html' with key=section.key page=section.page %}
+</section>
+{% endfor %}
+{% endblock %}

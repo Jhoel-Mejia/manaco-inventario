@@ -73,3 +73,44 @@ class TransferDifferenceForm(TransferReserveForm):
         min_value=Decimal("0.0001"), localize=True, widget=forms.TextInput(attrs={"inputmode": "decimal"}))
     document = forms.CharField(label="Acta de diferencia", max_length=60)
     reason = forms.CharField(label="Motivo", max_length=240, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class TransferResolveForm(TransferReserveForm):
+    decision = forms.ChoiceField(label="Resolución de jefatura", choices=[])
+    location = forms.ModelChoiceField(
+        label="Ubicación de destino para ingreso del sobrante",
+        queryset=Location.objects.none(),
+        required=False,
+        empty_label="Seleccione una ubicación activa",
+    )
+    document = forms.CharField(label="Documento de resolución", max_length=60)
+    reason = forms.CharField(label="Motivo de resolución", max_length=240, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, discrepancy, warehouse, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.discrepancy = discrepancy
+        if discrepancy.kind == TransferDiscrepancy.Kind.SURPLUS:
+            self.fields["decision"].choices = [
+                (TransferDiscrepancy.Resolution.RECEIVE_SURPLUS, "Aprobar e ingresar sobrante a destino"),
+                (TransferDiscrepancy.Resolution.ADMIN_CLOSE, "Aprobar cierre administrativo sin ingreso (devolución al origen)"),
+                (TransferDiscrepancy.Resolution.DISMISSED, "Rechazar acta y reabrir GTI"),
+            ]
+            self.fields["location"].queryset = Location.objects.filter(warehouse=warehouse, active=True)
+            self.fields["location"].help_text = "Obligatoria solo si decide ingresar el sobrante al almacén de destino."
+        else:
+            self.fields["decision"].choices = [
+                (TransferDiscrepancy.Resolution.LOSS, "Aprobar pérdida en tránsito"),
+                (TransferDiscrepancy.Resolution.DISMISSED, "Rechazar acta y reabrir GTI"),
+            ]
+            self.fields.pop("location")
+
+    def clean(self):
+        data = super().clean()
+        decision = data.get("decision")
+        if "location" in self.fields:
+            location = data.get("location")
+            if decision == TransferDiscrepancy.Resolution.RECEIVE_SURPLUS and not location:
+                self.add_error("location", "Seleccione una ubicación activa en destino para ingresar el sobrante.")
+            elif decision != TransferDiscrepancy.Resolution.RECEIVE_SURPLUS:
+                data["location"] = None
+        return data

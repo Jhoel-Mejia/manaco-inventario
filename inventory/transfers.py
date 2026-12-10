@@ -87,3 +87,23 @@ def report_discrepancy(*, key, user_id, warehouse_id, transfer_id, kind, quantit
         pk = call_inventory("diferencia_transferencia", [_key(key), user_id, warehouse_id, transfer_id,
                             kind, _quantity(quantity), document.strip(), reason.strip()])
         return TransferDiscrepancy.objects.get(pk=pk)
+
+
+def resolve_discrepancy(*, key, user_id, warehouse_id, discrepancy_id, decision,
+                        document, reason, location_id=None):
+    key = _key(key)
+    document, reason = document.strip(), reason.strip()
+    if not document or len(document) > 60 or not reason or len(reason) > 240:
+        raise TransferError("Indique documento de resolución (hasta 60 caracteres) y motivo (hasta 240).")
+    fingerprint = _fingerprint([
+        "RESOLVER_DIFERENCIA_GTI", user_id, warehouse_id, discrepancy_id,
+        decision, location_id, document, reason,
+    ])
+    with transaction.atomic():
+        pk = call_inventory("resolver_diferencia_transferencia", [
+            key, fingerprint, user_id, warehouse_id, discrepancy_id,
+            decision, location_id, document, reason,
+        ])
+        return TransferDiscrepancy.objects.select_related(
+            "transfer", "movement", "created_by", "resolved_by"
+        ).get(pk=pk)
