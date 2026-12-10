@@ -28,9 +28,9 @@ empresarial verificada.
 
 - [Manual técnico](docs/manual-tecnico.md) ([Word editable](docs/manual-tecnico.docx)): instalación, configuración,
   arquitectura, rutas de archivos, pruebas y mantenimiento.
-- [Manual de usuario](docs/manual-usuario.pdf). La guía de la versión final
-  explica Cuentas, el menú de usuario y Trazabilidad. A continuación está la
-  guía visual por rol de los recorridos base.
+- [Manual de usuario](docs/manual-usuario.pdf). Guía visual por rol, con
+  pasos y capturas anotadas. Incluye acceso y cuentas por almacén, trazabilidad
+  por lote, cambios de calidad y resolución de diferencias en traslados.
 - [Estructura SQL de la base de datos](docs/defensa/base-de-datos-completa.sql).
   Contiene definiciones del esquema, sin registros ni contraseñas. Es una
   referencia para lectura e ingeniería inversa; la instalación utiliza las
