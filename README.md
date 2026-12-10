@@ -137,6 +137,8 @@ instalaciones existentes.
 
 ## Pruebas
 
+La prueba de contenido de PDF usa `pdftotext`, incluido en Poppler.
+
 ```sh
 just verificar
 uv run python -m unittest scripts/test_local_stop.py

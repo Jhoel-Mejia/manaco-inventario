@@ -23,6 +23,11 @@ jobs:
       - name: Sincronizar dependencias bloqueadas
         run: uv sync --locked
 
+      - name: Instalar Poppler para las pruebas PDF
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
       - name: Lint (ruff)
         run: uvx ruff check config inventory scripts
 
